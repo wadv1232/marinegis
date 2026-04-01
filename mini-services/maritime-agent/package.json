@@ -1,0 +1,14 @@
+{
+  "name": "maritime-agent-service",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "bun --hot index.ts",
+    "start": "bun index.ts"
+  },
+  "dependencies": {
+    "z-ai-web-dev-sdk": "^0.0.17",
+    "hono": "^4.7.0",
+    "@prisma/client": "^6.19.2"
+  }
+}
