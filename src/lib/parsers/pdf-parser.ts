@@ -121,7 +121,7 @@ export class PdfParser extends BaseSourceParser {
   /**
    * Map an agent notice to the standard ParsedNotice format.
    */
-  private mapAgentNotice(agentNotice: AgentNotice): ParsedNotice {
+  mapAgentNotice(agentNotice: AgentNotice): ParsedNotice {
     return {
       title: agentNotice.title || 'Untitled PDF Notice',
       summary: agentNotice.summary || '',

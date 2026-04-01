@@ -44,7 +44,7 @@ export async function PUT(
     }
 
     // Validate crawlConfig if provided
-    let parsedConfig = undefined;
+    let parsedConfig: string | undefined = undefined;
     if (crawlConfig !== undefined) {
       try {
         parsedConfig = typeof crawlConfig === 'string' ? JSON.parse(crawlConfig) : crawlConfig;

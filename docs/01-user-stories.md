@@ -424,14 +424,14 @@
 | US-02 | ✅ 已实现 | 功能完整 |
 | US-03 | ✅ 已实现 | 需增加置信度和审核状态展示 |
 | US-04 | ✅ 已实现（已修复） | 功能完整 |
-| US-05 | ❌ 未实现 | 需新建 EchartCnParser |
-| US-06 | ⚠️ 部分实现 | 目前仅为 web_search，需专用 Parser |
+| US-05 | ✅ 已实现 | EchartCnParser 已创建并验证（5条真实通告） |
+| US-06 | ✅ 已实现 | NoaaParser 已创建（site:限定搜索 + page_reader） |
 | US-07 | ⚠️ 部分实现 | 后台有数据源Tab，缺少类型扩展 |
-| US-08 | ⚠️ 部分实现 | PDF源已配置，需增强为结构化提取 |
-| US-09 | ❌ 未实现 | 需新建 WebPageParser + VLM图片识别 |
-| US-10 | ❌ 未实现 | 需完整认证系统 |
-| US-11 | ⚠️ 部分实现 | 有 verify API，缺管理界面 |
+| US-08 | ✅ 已实现 | PdfParser + VLM PDF提取已实现 |
+| US-09 | ✅ 已实现 | WebpageParser + EchartCnParser（含VLM图片识别）已实现 |
+| US-10 | ✅ 已实现 | NextAuth.js + CredentialsProvider + JWT + 注册API |
+| US-11 | ✅ 已实现 | 通告审核Tab + 单条/批量审核 + 审核列表 |
 | US-12 | ❌ 未实现 | 需新增关注区域功能 |
 | US-13 | ⚠️ 部分实现 | 有溯源字段，缺在线验证功能 |
-| US-14 | ⚠️ 部分实现 | 有统计Tab，缺用户管理 |
+| US-14 | ✅ 已实现 | 6个Tab + 用户CRUD + 采集调度 + 通告审核 |
 | US-15 | ⚠️ 部分实现 | 有 GeoJSON API，缺CSV和UI导出按钮 |

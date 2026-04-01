@@ -25,25 +25,20 @@ export async function POST(
 
     try {
       // Build agent config from stored searchConfig
-      let agentConfig: Record<string, unknown> = {
-        name: agent.name,
-        country: agent.country,
-        organization: agent.organization,
-        description: agent.description,
-        sourceType: agent.sourceType,
-        searchConfig: {
-          keywords: [],
-          regions: [],
-          noticeTypes: [],
-          languages: ['en'],
-        },
+      const defaultSearchConfig = {
+        keywords: [],
+        regions: [],
+        noticeTypes: [],
+        languages: ['en'],
       };
+
+      let searchConfig = { ...defaultSearchConfig };
 
       try {
         const parsed = JSON.parse(agent.searchConfig);
         if (parsed.keywords || parsed.regions || parsed.noticeTypes) {
-          agentConfig.searchConfig = {
-            ...agentConfig.searchConfig,
+          searchConfig = {
+            ...searchConfig,
             ...parsed,
           };
         }
@@ -52,6 +47,15 @@ export async function POST(
       }
 
       // Call maritime-agent service
+      const agentConfig = {
+        name: agent.name,
+        country: agent.country,
+        organization: agent.organization,
+        description: agent.description,
+        sourceType: agent.sourceType,
+        searchConfig,
+      };
+
       let runUrl = 'http://localhost:3003/api/run-custom';
       let fetchOptions: RequestInit = {
         method: 'POST',

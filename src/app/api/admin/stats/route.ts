@@ -9,20 +9,20 @@ export async function GET() {
     // Notices by type
     const byType = await db.maritimeNotice.groupBy({
       by: ['noticeType'],
-      _count: { id: true },
+      _count: true,
     });
 
     // Notices by country
     const byCountry = await db.maritimeNotice.groupBy({
       by: ['country'],
       where: { country: { not: '' } },
-      _count: { id: true },
+      _count: true,
     });
 
     // Notices by severity
     const bySeverity = await db.maritimeNotice.groupBy({
       by: ['severity'],
-      _count: { id: true },
+      _count: true,
     });
 
     // Total data sources
@@ -77,13 +77,13 @@ export async function GET() {
 
     // Format groupBy results
     const byTypeMap: Record<string, number> = {};
-    for (const item of byType) byTypeMap[item.noticeType] = (item._count as { id: number }).id;
+    for (const item of byType) byTypeMap[item.noticeType] = item._count;
 
     const byCountryMap: Record<string, number> = {};
-    for (const item of byCountry) byCountryMap[item.country] = (item._count as { id: number }).id;
+    for (const item of byCountry) byCountryMap[item.country] = item._count;
 
     const bySeverityMap: Record<string, number> = {};
-    for (const item of bySeverity) bySeverityMap[item.severity] = (item._count as { id: number }).id;
+    for (const item of bySeverity) bySeverityMap[item.severity] = item._count;
 
     return NextResponse.json({
       success: true,

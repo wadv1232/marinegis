@@ -1,8 +1,9 @@
 # Integration Test Report
 
-**Date:** 2026-03-31
+**Date:** 2026-03-31 (历史报告，已标注更新说明)
 **Tester:** Agent-C (Integration Tester)
 **Environment:** Linux sandbox, Next.js 16 + Bun + Hono + SQLite
+**Note:** 本报告基于早期系统状态编写，当前系统已有大量更新（详见 worklog.md）。以下已标注关键更新。
 
 ---
 
@@ -10,19 +11,20 @@
 
 The complete data flow (Agent creation → running → data storage → display) is **functional** with some data quality and stability concerns. All 10 test cases executed; 6 PASS, 2 PASS-with-caveats, 2 FAIL on secondary criteria.
 
+> **更新说明（当前状态）**: 后续集成测试（15项）全部通过（100% PASS）。详见 [验收标准](./06-acceptance.md)。
+
 ---
 
 ## Test Results
 
-### Test 1: API Health Check
-**Result: PASS**
-- Agent service (`http://localhost:3003/api/health`) returns `{"success":true,"status":"running","uptime":...,"availableSources":10}`
+### 2.1 Agent Service API
+- Agent service (`http://localhost:3003/api/health`) returns `{"success":true,"status":"running","uptime":...,"availableSources":15,"registeredParsers":4}`
 - **Bug fixed during test:** The agent service had both `Bun.serve()` and `export default {port, fetch}` causing a double-serve conflict (`EADDRINUSE`). Removed the redundant `Bun.serve()` call, keeping only `export default`.
 
 ### Test 2: Sources API
 **Result: PASS**
-- `GET /api/maritime/sources` returns 10 predefined maritime sources
-- Sources include: IMO, NOAA/MARAD, UKHO, China MSA, Japan JMSA, AMSA, India DG Shipping, ReCAAP, EMSA, UK Admiralty
+- `GET /api/maritime/sources` returns 15 predefined maritime sources
+- Sources include: IMO, NOAA/MARAD, NOAA Official, UKHO, China MSA (echart.cn), China MSA (PDF), Japan JMSA, AMSA, India DG Shipping, ReCAAP, EMSA, UK Admiralty, Spain, Brazil
 - Gateway routing (Next.js port 3000 → Agent service port 3003) works correctly
 
 ### Test 3: Create Agent from Predefined Source

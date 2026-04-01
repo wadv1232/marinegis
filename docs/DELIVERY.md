@@ -84,28 +84,37 @@
 
 ---
 
-### 5. 管理后台 (AdminPanel — 4 Tab)
+### 5. 管理后台 (AdminPanel — 6 Tab)
 
 | Tab | 功能 | 状态 |
 |-----|------|------|
-| **数据源管理** | CRUD + 启用/禁用 + 一键采集 + 删除 | ✅ |
-| **地理数据** | 国家列表 + 海域区域列表 + 通告计数 | ✅ |
+| **数据源管理** | CRUD + 启用/禁用 + 一键采集 + 调度配置 + 删除 | ✅ |
+| **国家/地区** | 国家列表 + 海域区域列表 + 通告计数 | ✅ |
 | **系统状态** | 仪表板（通告总数/数据源/Agent/按类型分组/按严重级别分组） | ✅ |
 | **用户管理** | 用户列表 + 角色设置 + 启用/禁用 | ✅ |
+| **采集任务** | 调度器状态 + 采集日志(CrawlLog) + 定时调度配置 | ✅ |
+| **通告审核** | 待审核列表 + 单条审核/驳回 + 批量审核 | ✅ |
 
 **API 端点**:
 - `GET /api/admin/stats` — 管理统计
 - `GET/POST /api/admin/sources` — 数据源列表/创建
-- `GET/DELETE /api/admin/sources/[id]` — 数据源详情/删除
+- `GET/PUT/DELETE /api/admin/sources/[id]` — 数据源详情/编辑/删除
 - `GET /api/admin/countries` — 国家聚合
 - `GET /api/admin/regions` — 区域聚合
 - `GET /api/admin/users` — 用户列表
-- `PUT /api/admin/users/[id]` — 用户更新
+- `PUT /api/admin/users/[id]` — 用户更新（角色/状态）
 - `POST/GET /api/admin/parse` — Parser 解析调度
 - `POST /api/admin/run/[id]` — 运行数据源
+- `POST /api/admin/notices/[id]/verify` — 单条通告审核
+- `GET /api/admin/notices/review` — 待审核通告列表
+- `POST /api/admin/notices/review/batch` — 批量审核
+- `GET/DELETE /api/admin/crawl-logs` — 采集日志列表/清空
+- `GET /api/admin/crawl-logs/[id]` — 采集日志详情
+- `GET /api/admin/scheduler/status` — 调度器状态
+- `POST /api/admin/scheduler/reload` — 重载调度器
 
 **相关文件**:
-- `src/components/maritime/AdminPanel.tsx` — 管理后台面板（4 Tab）
+- `src/components/maritime/AdminPanel.tsx` — 管理后台面板（6 Tab）
 - `src/components/maritime/ParsePreview.tsx` — 解析预览组件
 
 ---
@@ -217,11 +226,12 @@ Elapsed: 25.2s
 
 | 模型 | 字段数 | 说明 |
 |------|--------|------|
-| **User** | 12 | 用户（id/email/name/password/role/avatar/isActive/lastLoginAt） |
+| **User** | 11 | 用户（id/email/name/password/role/avatar/isActive/lastLoginAt） |
 | **MaritimeAgent** | 14 | Agent（id/name/country/organization/searchConfig/status/schedule） |
 | **MaritimeNotice** | 28 | 海事通告（标题/分类/GIS坐标/来源/严重级别/状态/关键词/置信度） |
-| **DataSource** | 13 | 数据源（name/country/sourceType/baseUrl/crawlConfig/enabled） |
-| **AuditLog** | 9 | 审计日志（action/level/details/metadata） |
+| **DataSource** | 16 | 数据源（name/country/sourceType/baseUrl/crawlConfig/enabled/schedule/timeout等） |
+| **CrawlLog** | 12 | 采集日志（sourceId/sourceType/status/noticeCount/elapsedMs/parserUsed等） |
+| **AuditLog** | 8 | 审计日志（action/level/details/metadata） |
 
 ---
 
@@ -241,6 +251,7 @@ src/
       maritime/
         notices/route.ts              # 通告列表
         notices/[id]/route.ts         # 通告详情
+        notices/batch/route.ts          # 批量操作
         notices/geojson/route.ts      # GeoJSON 输出
         notices/[id]/verify/route.ts  # 通告审核
         agents/route.ts               # Agent CRUD
@@ -248,6 +259,7 @@ src/
         agents/[id]/run/route.ts      # Agent 运行
         sources/route.ts              # 数据源代理
         stats/route.ts                # 统计
+        run-predefined/route.ts       # 预定义源运行
       admin/
         stats/route.ts                # 管理统计
         sources/route.ts              # 数据源管理
@@ -258,6 +270,13 @@ src/
         users/[id]/route.ts           # 用户管理
         parse/route.ts                # Parser 解析调度
         run/[id]/route.ts             # 运行数据源
+        notices/[id]/verify/route.ts  # 单条通告审核
+        notices/review/route.ts       # 通告审核列表
+        notices/review/batch/route.ts  # 批量审核
+        crawl-logs/route.ts           # 采集日志列表
+        crawl-logs/[id]/route.ts      # 采集日志详情
+        scheduler/status/route.ts     # 调度器状态
+        scheduler/reload/route.ts     # 调度器重载
   components/
     maritime/
       MaritimeMap.tsx                 # Leaflet 地图
@@ -272,7 +291,7 @@ src/
       NoticeDetailPanel.tsx           # 通告详情面板
       NoticeFilters.tsx               # 筛选组件
       StatsBar.tsx                    # 统计栏
-      AdminPanel.tsx                  # 管理后台（4 Tab）
+      AdminPanel.tsx                  # 管理后台（6 Tab）
       ParsePreview.tsx                # 解析预览组件
       types.ts                        # 共享类型和常量
     auth/
@@ -325,11 +344,12 @@ mini-services/maritime-agent/
 - referenceId 提取率较低（0%）
 
 ### 后续计划 (V3)
-- 采集调度自动化（cron 定时任务）
-- 通告审核界面
+- 通告溯源在线验证功能
 - 关注区域与订阅推送
-- 数据导出（GeoJSON/CSV UI 按钮）
+- 数据导出 UI 按钮（CSV）
 - 性能优化（地图聚合 Cluster）
 - API/RSS Parser 实现
 - 更多数据源接入（UKHO、JCG、AMSA 等）
 - 多语言支持（i18n）
+- 密码修改 / 登录失败限制
+- Rate Limiting / 认证中间件

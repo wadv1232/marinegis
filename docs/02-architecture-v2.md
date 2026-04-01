@@ -84,8 +84,10 @@
 | 运行时 | Node.js + Bun | - | Next.js(Node) + Agent(Bun) |
 | ORM | Prisma | latest | 数据库访问 |
 | 数据库 | SQLite | - | 当前使用（可迁移PostgreSQL） |
-| 认证 | NextAuth.js | v5 | CredentialsProvider + JWT |
-| AI SDK | z-ai-web-dev-sdk | latest | 搜索/抓取/VLM/LLM |
+| 认证 | NextAuth.js | v4 | CredentialsProvider + JWT |
+| AI SDK | z-ai-web-dev-sdk | ^0.0.17 | 搜索/抓取/VLM/LLM |
+| 地图 | Leaflet | ^1.9.4 | 交互式地图 |
+| UI | shadcn/ui + Tailwind CSS | 4 | 组件库 + 样式系统 |
 | 语言 | TypeScript | 5 | 全栈类型安全 |
 
 ### 1.3 端口规划

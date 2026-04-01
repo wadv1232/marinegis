@@ -18,7 +18,7 @@
 - 🤖 **AI 数据采集**: 15个预定义数据源，4种Parser（echart_cn、noaa、pdf_list、web_search）
 - 📄 **多格式解析**: 网页抓取 + PDF提取 + API对接 + VLM图片识别
 - 🔐 **认证与权限**: NextAuth.js 登录注册，4种角色权限控制
-- 📊 **管理后台**: 数据源管理、地理数据、系统状态、用户管理 4个Tab
+- 📊 **管理后台**: 数据源管理、国家/地区、系统状态、用户管理、采集任务、通告审核 6个Tab
 - 🔍 **搜索筛选**: 全文搜索、类型/严重级别/区域多维度筛选
 
 ---
@@ -77,14 +77,14 @@ cd mini-services/maritime-agent && bun run dev
 │  客户端层 (Browser)                                      │
 │  ┌──────────┬───────────┬──────────┬────────────────┐   │
 │  │ MapPanel │AgentPanel │AdminPanel│ NoticeList     │   │
-│  │ (Leaflet)│(Agents)   │(4 Tabs)  │ + LoginDialog  │   │
+│  │ (Leaflet)│(Agents)   │(6 Tabs)  │ + LoginDialog  │   │
 │  └────┬─────┴─────┬─────┴────┬─────┴───────┬────────┘   │
 ├───────┴───────────┴──────────┴─────────────┴────────────┤
 │  Next.js App Router (Port 3000)                         │
 │  /api/maritime/* │ /api/admin/* │ /api/auth/*           │
 ├─────────────────────────────────────────────────────────┤
 │  Prisma ORM + SQLite (db/custom.db)                     │
-│  User │ MaritimeAgent │ MaritimeNotice │ DataSource     │
+│  User │ MaritimeAgent │ MaritimeNotice │ DataSource │ CrawlLog │
 ├─────────────────────────────────────────────────────────┤
 │  Agent 采集服务 (Hono + Bun, Port 3003)                 │
 │  ┌──────────────────────────────────────────────────┐   │
@@ -149,7 +149,7 @@ cd mini-services/maritime-agent && bun run dev
 | **搜索过滤** | 全文搜索（title/summary/seaArea/country/sourceName） | ✅ |
 | **Agent 管理** | 预定义来源列表 + 自定义Agent创建/运行 | ✅ |
 | **数据源管理** | CRUD 操作 + 启用/禁用 + 一键采集 | ✅ |
-| **管理后台** | 4个Tab: 数据源 / 地理数据 / 系统状态 / 用户管理 | ✅ |
+| **管理后台** | 6个Tab: 数据源 / 国家地区 / 系统状态 / 用户管理 / 采集任务 / 通告审核 | ✅ |
 | **认证系统** | NextAuth.js 登录/注册 + 4种角色 + JWT | ✅ |
 | **Parser 层** | 4种Parser: echart_cn / noaa / pdf_list / web_search | ✅ |
 | **真实数据** | notice.echart.cn 采集测试（5条中国海事通告） | ✅ |
@@ -161,11 +161,11 @@ cd mini-services/maritime-agent && bun run dev
 
 | 类别 | 数量 | 端点 |
 |------|------|------|
-| Maritime API | 7 | notices, notices/[id], geojson, agents, agents/[id], agents/[id]/run, stats |
-| Admin API | 7 | stats, sources, sources/[id], countries, regions, users, users/[id], parse, run/[id] |
+| Maritime API | 11 | notices, notices/[id], notices/batch, geojson, agents, agents/[id], agents/[id]/run, sources, stats, run-predefined, notices/[id]/verify |
+| Admin API | 16 | stats, sources, sources/[id], countries, regions, users, users/[id], parse, run/[id], notices/[id]/verify, notices/review, notices/review/batch, crawl-logs, crawl-logs/[id], scheduler/status, scheduler/reload |
 | Auth API | 3 | register, me, [...nextauth] |
 | Agent 服务 API | 5 | sources, sources/[id], run/[id], run-pdf, run-custom, health |
-| **总计** | **22+** | |
+| **总计** | **35+** | |
 
 ### 数据源状态
 
@@ -189,7 +189,9 @@ cd mini-services/maritime-agent && bun run dev
 - **中国数据源**: echart_cn 专用 Parser（VLM 图片识别）+ 真实采集验证
 - **NOAA 数据源**: noaa 专用 Parser（site:限定搜索）
 - **代码模块化**: constants.ts / api-client.ts / utils.ts
-- **管理后台增强**: 4 Tab（数据源/地理数据/系统状态/用户管理）
+- **管理后台增强**: 6 Tab（数据源/国家地区/系统状态/用户管理/采集任务/通告审核）
+- **采集调度**: 自动定时采集 + CrawlLog 采集日志 + 调度器管理
+- **通告审核**: 审核列表 + 单条审核/驳回 + 批量审核
 - **搜索修复**: searchFilteredNotices 统一搜索逻辑
 - **文档规范化**: 4份设计文档 + 研究资料整理
 
