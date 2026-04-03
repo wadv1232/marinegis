@@ -1,0 +1,35 @@
+$ next dev -p 3000 2>&1 | tee dev.log
+▲ Next.js 16.1.3 (Turbopack)
+- Local:         http://localhost:3000
+- Network:       http://21.0.5.100:3000
+- Environments: .env
+
+✓ Starting...
+✓ Ready in 908ms
+prisma:query SELECT COUNT(*) AS `_count$_all` FROM (SELECT `main`.`MaritimeNotice`.`id` FROM `main`.`MaritimeNotice` WHERE 1=1 LIMIT ? OFFSET ?) AS `sub`
+prisma:query SELECT COUNT(`main`.`MaritimeNotice`.`id`) AS `_count$id`, `main`.`MaritimeNotice`.`noticeType` FROM `main`.`MaritimeNotice` WHERE 1=1 GROUP BY `main`.`MaritimeNotice`.`noticeType` ORDER BY COUNT(`main`.`MaritimeNotice`.`id`) DESC LIMIT ? OFFSET ?
+prisma:query SELECT COUNT(`main`.`MaritimeNotice`.`id`) AS `_count$id`, `main`.`MaritimeNotice`.`country` FROM `main`.`MaritimeNotice` WHERE `main`.`MaritimeNotice`.`country` <> ? GROUP BY `main`.`MaritimeNotice`.`country` ORDER BY COUNT(`main`.`MaritimeNotice`.`id`) DESC LIMIT ? OFFSET ?
+prisma:query SELECT COUNT(*) AS `_count$_all` FROM (SELECT `main`.`MaritimeAgent`.`id` FROM `main`.`MaritimeAgent` WHERE `main`.`MaritimeAgent`.`status` = ? LIMIT ? OFFSET ?) AS `sub`
+prisma:query SELECT COUNT(*) AS `_count$_all` FROM (SELECT `main`.`MaritimeNotice`.`id` FROM `main`.`MaritimeNotice` WHERE `main`.`MaritimeNotice`.`createdAt` >= ? LIMIT ? OFFSET ?) AS `sub`
+prisma:query SELECT COUNT(`main`.`MaritimeNotice`.`id`) AS `_count$id`, `main`.`MaritimeNotice`.`sourceName` FROM `main`.`MaritimeNotice` WHERE `main`.`MaritimeNotice`.`sourceName` <> ? GROUP BY `main`.`MaritimeNotice`.`sourceName` ORDER BY COUNT(`main`.`MaritimeNotice`.`id`) DESC LIMIT ? OFFSET ?
+prisma:query SELECT COUNT(`main`.`MaritimeNotice`.`id`) AS `_count$id`, `main`.`MaritimeNotice`.`severity` FROM `main`.`MaritimeNotice` WHERE 1=1 GROUP BY `main`.`MaritimeNotice`.`severity` ORDER BY COUNT(`main`.`MaritimeNotice`.`id`) DESC LIMIT ? OFFSET ?
+ GET /api/maritime/stats 200 in 592ms (compile: 544ms, render: 47ms)
+prisma:query SELECT COUNT(*) AS `_count$_all` FROM (SELECT `main`.`MaritimeNotice`.`id` FROM `main`.`MaritimeNotice` WHERE 1=1 LIMIT ? OFFSET ?) AS `sub`
+prisma:query SELECT COUNT(`main`.`MaritimeNotice`.`id`) AS `_count$id`, `main`.`MaritimeNotice`.`noticeType` FROM `main`.`MaritimeNotice` WHERE 1=1 GROUP BY `main`.`MaritimeNotice`.`noticeType` LIMIT ? OFFSET ?
+prisma:query SELECT COUNT(`main`.`MaritimeNotice`.`id`) AS `_count$id`, `main`.`MaritimeNotice`.`country` FROM `main`.`MaritimeNotice` WHERE `main`.`MaritimeNotice`.`country` <> ? GROUP BY `main`.`MaritimeNotice`.`country` LIMIT ? OFFSET ?
+prisma:query SELECT COUNT(`main`.`MaritimeNotice`.`id`) AS `_count$id`, `main`.`MaritimeNotice`.`severity` FROM `main`.`MaritimeNotice` WHERE 1=1 GROUP BY `main`.`MaritimeNotice`.`severity` LIMIT ? OFFSET ?
+prisma:query SELECT COUNT(*) AS `_count$_all` FROM (SELECT `main`.`DataSource`.`id` FROM `main`.`DataSource` WHERE 1=1 LIMIT ? OFFSET ?) AS `sub`
+prisma:query SELECT COUNT(*) AS `_count$_all` FROM (SELECT `main`.`DataSource`.`id` FROM `main`.`DataSource` WHERE `main`.`DataSource`.`enabled` = ? LIMIT ? OFFSET ?) AS `sub`
+prisma:query SELECT COUNT(*) AS `_count$_all` FROM (SELECT `main`.`MaritimeAgent`.`id` FROM `main`.`MaritimeAgent` WHERE 1=1 LIMIT ? OFFSET ?) AS `sub`
+prisma:query SELECT COUNT(*) AS `_count$_all` FROM (SELECT `main`.`MaritimeAgent`.`id` FROM `main`.`MaritimeAgent` WHERE `main`.`MaritimeAgent`.`status` = ? LIMIT ? OFFSET ?) AS `sub`
+prisma:query SELECT COUNT(*) AS `_count$_all` FROM (SELECT `main`.`MaritimeNotice`.`id` FROM `main`.`MaritimeNotice` WHERE `main`.`MaritimeNotice`.`fetchedAt` >= ? LIMIT ? OFFSET ?) AS `sub`
+[GET /api/admin/stats] ReferenceError: name is not defined
+    at GET (src/app/api/admin/stats/route.ts:45:17)
+  43 |     // Last crawl times for data sources
+  44 |     const recentSources = await db.dataSource.findMany({
+> 45 |       select: { name, lastCrawlAt, sourceType, enabled },
+     |                 ^
+  46 |       orderBy: { lastCrawlAt: 'desc' },
+  47 |       take: 10,
+  48 |     });
+ GET /api/admin/stats 500 in 283ms (compile: 100ms, render: 183ms)
