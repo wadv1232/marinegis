@@ -1,0 +1,12 @@
+{
+  "defaultNoticeLimit": 200,
+  "mapDefaultCenter": [
+    10,
+    105
+  ],
+  "mapDefaultZoom": 3,
+  "crawlTimeoutMs": 120000,
+  "crawlMaxItems": 50,
+  "crawlRetryCount": 2,
+  "crawlRetryDelayMs": 30000
+}
