@@ -225,7 +225,7 @@ export default function Home() {
         </div>
 
         {/* ── Map Area ────────────────────────────────────── */}
-        <div className="flex-1 relative min-w-0">
+        <div className="flex-1 relative min-w-0 h-full">
           <MaritimeMap
             notices={mapNotices}
             selectedNoticeId={selectedNoticeId}

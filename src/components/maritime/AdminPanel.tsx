@@ -902,9 +902,12 @@ export function AdminPanel({ open, onOpenChange, onNoticesUpdate, embedded = fal
               </div>
             </div>
             <div className="flex items-center gap-2">
-              <Button variant="outline" size="sm" asChild className="h-8 gap-1.5 text-xs border-gray-700 text-gray-400 hover:bg-gray-800 hover:text-gray-200">
-                <Link href="/"><ChevronLeft className="h-3.5 w-3.5" />返回地图</Link>
-              </Button>
+              <Link
+                href="/"
+                className="inline-flex items-center justify-center gap-1.5 h-8 px-3 rounded-md border border-gray-700 bg-background text-xs font-medium text-gray-400 shadow-xs hover:bg-gray-800 hover:text-gray-200 transition-colors dark:bg-input/30 dark:border-input dark:hover:bg-input/50"
+              >
+                <ChevronLeft className="h-3.5 w-3.5" />返回地图
+              </Link>
             </div>
           </div>
           <div className="flex-1 overflow-auto">

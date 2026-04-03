@@ -330,16 +330,12 @@ export default function CollectPage() {
       >
         {/* Left: Back + Brand */}
         <div className="flex items-center gap-2.5 shrink-0">
-          <Button
-            asChild
-            variant="ghost"
-            size="icon"
-            className="h-8 w-8 text-white/70 hover:text-white hover:bg-white/10 rounded-lg"
+          <Link
+            href="/"
+            className="inline-flex items-center justify-center h-8 w-8 rounded-lg text-white/70 hover:text-white hover:bg-white/10 transition-colors"
           >
-            <Link href="/">
-              <ArrowLeft className="h-4 w-4" />
-            </Link>
-          </Button>
+            <ArrowLeft className="h-4 w-4" />
+          </Link>
           <div className="h-7 w-7 rounded-md bg-white/15 backdrop-blur-sm flex items-center justify-center">
             <Anchor className="h-4 w-4 text-white" />
           </div>
@@ -471,7 +467,7 @@ export default function CollectPage() {
         </AnimatePresence>
 
         {/* ── Map Area ────────────────────────────────────── */}
-        <div className="flex-1 relative min-w-0">
+        <div className="flex-1 relative min-w-0 h-full">
           <MaritimeMap
             notices={mapNotices}
             selectedNoticeId={selectedNoticeId}
