@@ -1,14 +1,20 @@
 // =============================================================================
 // @marinegis/geo-map - Barrel Exports
 // =============================================================================
-// Re-exports all public APIs from the geo-map module.
-// Import from this index file for convenient access:
+// Re-exports all public APIs EXCEPT GeoMap (which requires browser/leaflet).
 //
-//   import { GeoMap, MapToolbar, MapLegend, tileLayerPresets } from '@marinegis/geo-map';
+// For GeoMap, use the dedicated path alias:
+//   import { GeoMap } from '@marinegis/geo-map/geo-map';
+//
+// Or with next/dynamic for SSR safety:
+//   import dynamic from 'next/dynamic';
+//   const GeoMap = dynamic(
+//     () => import('@marinegis/geo-map/geo-map').then(m => m.GeoMap),
+//     { ssr: false }
+//   );
 // =============================================================================
 
-// --- Components ---
-export { GeoMap } from './components/GeoMap';
+// --- Components (GeoMap excluded — see above) ---
 export { MapToolbar } from './components/MapToolbar';
 export { MapLegend } from './components/MapLegend';
 export {
@@ -35,12 +41,14 @@ export {
   isPointInBounds,
 } from './utils/geo';
 export { extractCentroid } from './utils/center';
-export type { GeoJsonGeometry, GeoJsonGeometryType } from './utils/center';
+export type { LooseGeoJsonGeometry, GeoJsonGeometryType } from './utils/center';
+export { cn } from './utils/cn';
 
 // --- Types ---
 export type {
   // Core data
   MapItem,
+  GeoJsonGeometryType as GeoMapGeometryType,
   // Configuration
   MapLayerConfig,
   CategoryConfig,

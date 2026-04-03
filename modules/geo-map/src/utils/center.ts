@@ -19,14 +19,16 @@ export type GeoJsonGeometryType =
   | 'GeometryCollection';
 
 /**
- * Minimal GeoJSON Geometry representation.
+ * Minimal (loose) GeoJSON Geometry representation.
  *
  * Uses `unknown` for coordinate nesting to allow any valid GeoJSON depth.
+ * Named `LooseGeoJsonGeometry` to avoid collision with the stricter
+ * discriminated union in `@marinegis/geo-pipeline`.
  */
-export interface GeoJsonGeometry {
+export interface LooseGeoJsonGeometry {
   type: GeoJsonGeometryType;
   coordinates: unknown;
-  geometries?: GeoJsonGeometry[];
+  geometries?: LooseGeoJsonGeometry[];
 }
 
 /**
@@ -68,7 +70,7 @@ export interface GeoJsonGeometry {
  * ```
  */
 export function extractCentroid(
-  geometry: GeoJsonGeometry,
+  geometry: LooseGeoJsonGeometry,
 ): { lat: number; lng: number } | null {
   try {
     switch (geometry.type) {

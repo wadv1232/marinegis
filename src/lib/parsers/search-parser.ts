@@ -1,10 +1,19 @@
 // ============================================
 // Maritime GIS - Search Parser
 // ============================================
-// Handles parsing of maritime notices via web search.
-// Uses the z-ai-web-dev-sdk web_search function to find
-// relevant maritime notices, then fetches and structures them.
-// This is the existing "web_search" mode in the mini-service.
+// Re-exports the module's generic SearchParser for consumers who want
+// the generic version, and provides a maritime-specific SearchParser
+// that uses the internal admin search API and maritime notice types.
+
+// ─── Re-export module's generic search parser ───────────────────
+
+export { SearchParser as GenericSearchParser } from '@marinegis/data-crawler';
+
+// ─── Maritime-Specific Search Parser ────────────────────────────
+// Kept separate because it:
+// - Uses the internal /api/admin/web-search endpoint (z-ai-web-dev-sdk)
+// - Uses maritime-specific search query templates and notice type labels
+// - Returns ParsedNotice[] (maritime type) instead of DataItem[]
 
 import { BaseSourceParser } from './base-parser';
 import type {
@@ -109,9 +118,6 @@ export class SearchParser extends BaseSourceParser {
 
   // ─── Query Building ───────────────────────────────────────────
 
-  /**
-   * Build search queries from source configuration.
-   */
   private buildSearchQueries(config: SourceConfig, crawlConfig: SearchCrawlConfig): string[] {
     const queries: string[] = [];
 
@@ -119,7 +125,6 @@ export class SearchParser extends BaseSourceParser {
     const regions = crawlConfig.regions || [];
     const noticeTypes = crawlConfig.noticeTypes || [];
 
-    // Build base queries from keywords + region combinations
     if (regions.length > 0) {
       for (const region of regions) {
         for (const keyword of keywords) {
@@ -135,7 +140,6 @@ export class SearchParser extends BaseSourceParser {
       }
     }
 
-    // Add notice type specific queries
     for (const type of noticeTypes) {
       const typeLabel = this.getNoticeTypeLabel(type);
       if (regions.length > 0) {
@@ -147,13 +151,9 @@ export class SearchParser extends BaseSourceParser {
       }
     }
 
-    // Deduplicate and limit
     return [...new Set(queries)].slice(0, 5);
   }
 
-  /**
-   * Get a human-readable label for a notice type.
-   */
   private getNoticeTypeLabel(type: string): string {
     const labels: Record<string, string> = {
       navigational_warning: 'navigational warning',
@@ -172,10 +172,6 @@ export class SearchParser extends BaseSourceParser {
 
   // ─── Search Execution ─────────────────────────────────────────
 
-  /**
-   * Execute a web search via the internal search API.
-   * Uses /api/admin/web-search to leverage the z-ai-web-dev-sdk.
-   */
   private async executeSearch(query: string, numResults: number): Promise<SearchResult[]> {
     const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
 
@@ -202,10 +198,6 @@ export class SearchParser extends BaseSourceParser {
 
   // ─── Result Parsing ───────────────────────────────────────────
 
-  /**
-   * Parse a search result into a ParsedNotice.
-   * Fetches the result URL for full content.
-   */
   private async parseSearchResult(
     result: SearchResult,
     config: SourceConfig,
@@ -214,7 +206,6 @@ export class SearchParser extends BaseSourceParser {
     let content = result.snippet;
     let rawContent = '';
 
-    // Fetch the result page for full content
     try {
       const html = await this.fetchText(
         result.url,
@@ -229,17 +220,14 @@ export class SearchParser extends BaseSourceParser {
       );
       rawContent = html;
 
-      // Extract main content
       const mainContent = this.extractMainContent(html);
       if (mainContent.length > result.snippet.length) {
         content = mainContent;
       }
     } catch (error) {
       console.warn(`[SearchParser] Failed to fetch ${result.url}:`, error);
-      // Use snippet as content fallback
     }
 
-    // Generate reference ID from URL
     const referenceId = this.generateReferenceId(result.url);
 
     return {
@@ -260,14 +248,11 @@ export class SearchParser extends BaseSourceParser {
       geoType: 'point',
       geojson: null,
       keywords: [result.name.split(' ').slice(0, 5).join(' ')],
-      confidence: 0.4, // Search results have lower initial confidence
+      confidence: 0.4,
       rawContent,
     };
   }
 
-  /**
-   * Extract main content from HTML (same heuristic as WebpageParser).
-   */
   private extractMainContent(html: string): string {
     const containers = [
       /<article[^>]*>([\s\S]*?)<\/article>/gi,
@@ -290,19 +275,14 @@ export class SearchParser extends BaseSourceParser {
     return this.stripHtml(html);
   }
 
-  /**
-   * Parse a search result date string.
-   */
   private parseSearchDate(dateStr: string): string | null {
     if (!dateStr) return null;
 
-    // Try ISO format
     const isoMatch = dateStr.match(/(\d{4})-(\d{2})-(\d{2})/);
     if (isoMatch) {
       return new Date(dateStr).toISOString();
     }
 
-    // Try various formats
     const parsed = Date.parse(dateStr);
     if (!isNaN(parsed)) {
       return new Date(parsed).toISOString();
@@ -311,9 +291,6 @@ export class SearchParser extends BaseSourceParser {
     return null;
   }
 
-  /**
-   * Generate a reference ID from a URL.
-   */
   private generateReferenceId(url: string): string {
     try {
       const urlObj = new URL(url);

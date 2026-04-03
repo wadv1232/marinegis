@@ -2,9 +2,95 @@
 // Maritime GIS - Parser Abstraction Layer Types
 // ============================================
 // Type definitions for the data source parser system.
+// Re-exports compatible types from @marinegis/data-crawler module
+// and defines maritime-specific types for backward compatibility.
 
-// ─── Source Parser Result ───────────────────────────────────────
+// ─── Import from @marinegis/data-crawler ──────────────────────────
 
+import type {
+  DataItem,
+  DataParser,
+  ParserResult,
+  ItemClassification,
+  ClassifyFn,
+  GeoExtractFn,
+  CoordLookupFn,
+  ParseOptions as ModuleParseOptions,
+  GeoExtractionResult as ModuleGeoExtractionResult,
+  ParserMetadata as SourceParserMetadata,
+  SourceConfig,
+  ParseStatus,
+  ParseProgress,
+} from '@marinegis/data-crawler';
+
+// ─── Re-export identical types ────────────────────────────────────
+
+export type {
+  SourceConfig,
+  ParseStatus,
+  ParseProgress,
+  SourceParserMetadata,
+};
+
+// ─── Re-exported module types for generic/advanced use ───────────
+
+export type {
+  DataItem,
+  DataParser,
+  ParserResult,
+  ItemClassification,
+  ClassifyFn,
+  GeoExtractFn,
+  CoordLookupFn,
+  ModuleParseOptions,
+  ModuleGeoExtractionResult,
+};
+
+/**
+ * Convert a generic DataItem from the module to a maritime ParsedNotice.
+ * Maps generic fields (itemType, category, priority) to maritime fields
+ * (noticeType, seaArea, severity).
+ */
+export function dataItemToParsedNotice(item: DataItem): ParsedNotice {
+  return {
+    ...item,
+    noticeType: (item as Record<string, unknown>).noticeType as string || item.itemType || '',
+    seaArea: (item as Record<string, unknown>).seaArea as string || item.category || '',
+    severity: (item as Record<string, unknown>).severity as string || item.priority || '',
+  };
+}
+
+/**
+ * Convert a maritime ParsedNotice to a generic DataItem for the module.
+ * Maps maritime fields (noticeType, seaArea, severity) to generic fields
+ * (itemType, category, priority).
+ */
+export function parsedNoticeToDataItem(notice: ParsedNotice): DataItem {
+  const base = notice as unknown as Record<string, unknown>;
+  return {
+    ...notice,
+    itemType: notice.noticeType || (base.itemType as string) || '',
+    category: notice.seaArea || (base.category as string) || '',
+    priority: notice.severity || (base.priority as string) || '',
+  } as DataItem;
+}
+
+/**
+ * Adapt a module ParserResult (with items: DataItem[]) to a
+ * maritime SourceParserResult (with notices: ParsedNotice[]).
+ */
+export function adaptParserResult(result: ParserResult): SourceParserResult {
+  return {
+    success: result.success,
+    notices: result.items.map(dataItemToParsedNotice),
+    error: result.error,
+    metadata: result.metadata,
+  };
+}
+
+// ─── Maritime-Specific Types (backward compatible) ────────────────
+
+/** Result of a source parser with maritime notice array */
 export interface SourceParserResult {
   success: boolean;
   notices: ParsedNotice[];
@@ -12,17 +98,7 @@ export interface SourceParserResult {
   metadata?: SourceParserMetadata;
 }
 
-export interface SourceParserMetadata {
-  sourceUrl: string;
-  fetchedAt: string;
-  totalItems: number;
-  parsedItems: number;
-  parserType: string;
-  elapsedTimeMs?: number;
-}
-
-// ─── Parsed Notice ──────────────────────────────────────────────
-
+/** A parsed maritime notice with domain-specific fields */
 export interface ParsedNotice {
   title: string;
   summary: string;
@@ -46,22 +122,7 @@ export interface ParsedNotice {
   rawContent?: string;
 }
 
-// ─── Source Configuration ───────────────────────────────────────
-
-export interface SourceConfig {
-  id: string;
-  name: string;
-  country: string;
-  region: string;
-  organization: string;
-  sourceType: 'web_search' | 'pdf_list' | 'web_page' | 'api' | 'rss';
-  baseUrl: string;
-  crawlConfig: Record<string, unknown>;
-  enabled: boolean;
-}
-
-// ─── Parser Interface ───────────────────────────────────────────
-
+/** Interface that all maritime source parsers must implement */
 export interface SourceParser {
   /** Unique parser type identifier */
   readonly type: string;
@@ -84,8 +145,7 @@ export interface SourceParser {
   ): Promise<SourceParserResult>;
 }
 
-// ─── Parse Options ──────────────────────────────────────────────
-
+/** Maritime parse options (subset of module's ParseOptions for backward compat) */
 export interface ParseOptions {
   /** Preview mode: only parse the first N items */
   previewLimit?: number;
@@ -101,8 +161,7 @@ export interface ParseOptions {
   timeoutMs?: number;
 }
 
-// ─── Geo Extraction Types ───────────────────────────────────────
-
+/** Maritime geo extraction result with seaArea field */
 export interface GeoExtractionResult {
   latitude: number | null;
   longitude: number | null;
@@ -113,24 +172,10 @@ export interface GeoExtractionResult {
   seaArea: string;
 }
 
-// ─── Classification Types ───────────────────────────────────────
-
+/** Maritime notice classification result */
 export interface NoticeClassification {
   noticeType: string;
   severity: string;
   keywords: string[];
   confidence: number;
-}
-
-// ─── Parse Progress (for streaming/real-time updates) ───────────
-
-export type ParseStatus = 'idle' | 'fetching' | 'parsing' | 'extracting_geo' | 'classifying' | 'done' | 'error';
-
-export interface ParseProgress {
-  status: ParseStatus;
-  current: number;
-  total: number;
-  message: string;
-  startedAt: string;
-  updatedAt: string;
 }

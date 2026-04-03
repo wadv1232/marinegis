@@ -1,12 +1,20 @@
 // ============================================
 // Maritime GIS - PDF Parser
 // ============================================
-// Handles parsing of maritime notices from PDF sources.
-// Delegates to the maritime-agent mini-service for:
-// - PDF list page crawling
-// - PDF link extraction
-// - VLM-based content extraction from PDF images
-// - Structured data parsing
+// Re-exports the module's generic PdfParser for consumers who want
+// the generic version, and provides a maritime-specific PdfParser
+// that uses the maritime-agent mini-service and maritime notice types.
+
+// ─── Re-export module's generic PDF parser ──────────────────────
+
+export { PdfParser as GenericPdfParser, runPdfSource } from '@marinegis/data-crawler';
+
+// ─── Maritime-Specific PDF Parser ───────────────────────────────
+// Kept separate because it:
+// - Uses AGENT_SERVICE_URL from maritime constants
+// - Maps agent responses with maritime-specific fields (noticeType, seaArea, severity)
+// - Provides predefined PDF source helpers for maritime-agent mini-service
+// - Returns ParsedNotice[] (maritime type) instead of DataItem[]
 
 import { BaseSourceParser } from './base-parser';
 import type {
@@ -18,12 +26,6 @@ import type {
 import { AGENT_SERVICE_URL } from '../maritime/constants';
 
 // ─── PDF Parser Types ───────────────────────────────────────────
-
-interface PdfListEntry {
-  title: string;
-  url: string;
-  publishedAt?: string;
-}
 
 interface AgentNotice {
   title: string;
@@ -65,12 +67,6 @@ export class PdfParser extends BaseSourceParser {
 
   /**
    * Parse PDF notices by delegating to the maritime-agent mini-service.
-   * The mini-service handles the full pipeline:
-   * 1. Crawl the PDF list page
-   * 2. Extract PDF links
-   * 3. Download and convert PDFs to images
-   * 4. Use VLM to extract content
-   * 5. Parse structured notice data
    */
   protected async executeParse(
     config: SourceConfig,
@@ -109,7 +105,6 @@ export class PdfParser extends BaseSourceParser {
 
       return (result.notices || []).map(this.mapAgentNotice);
     } catch (error) {
-      // If the agent service is unreachable, try a fallback approach
       if (error instanceof Error && error.message.includes('fetch')) {
         console.warn('[PdfParser] Agent service unreachable, returning empty result');
         return [];

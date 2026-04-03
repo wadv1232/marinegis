@@ -1,15 +1,20 @@
 // ============================================
 // Maritime GIS - Parser Registry
 // ============================================
-// Centralized registry for managing data source parsers.
-// Parsers register themselves by type, and the registry
-// provides lookup and enumeration capabilities.
+// Maritime parser registry for managing SourceParser instances.
+// Re-exports the module's generic ParserRegistry for advanced use,
+// and provides a maritime-specific registry that works with SourceParser.
+
+// ─── Re-export module's generic registry ─────────────────────────
+export { ParserRegistry, parserRegistry as genericParserRegistry } from '@marinegis/data-crawler';
+
+// ─── Maritime-Specific Registry ──────────────────────────────────
+// Kept separate because SourceParser (returns SourceParserResult with `notices`)
+// is structurally incompatible with DataParser (returns ParserResult with `items`).
 
 import type { SourceParser, SourceConfig } from './types';
 
-// ─── Parser Registry Class ──────────────────────────────────────
-
-class ParserRegistry {
+class MaritimeParserRegistry {
   private parsers: Map<string, SourceParser> = new Map();
 
   /**
@@ -67,7 +72,7 @@ class ParserRegistry {
 
   /**
    * Get all registered parsers.
-   * @returns Array of all registered parser instances
+   * @returns Array of all registered SourceParser instances
    */
   getAllParsers(): SourceParser[] {
     return Array.from(this.parsers.values());
@@ -109,9 +114,7 @@ class ParserRegistry {
 // ─── Singleton Instance ─────────────────────────────────────────
 
 /**
- * Global parser registry singleton.
+ * Global maritime parser registry singleton.
  * Import this instance and register parsers at module load time.
  */
-export const parserRegistry = new ParserRegistry();
-
-export { ParserRegistry };
+export const parserRegistry = new MaritimeParserRegistry();

@@ -1,12 +1,19 @@
 // ============================================
 // Maritime GIS - Webpage Parser
 // ============================================
-// Handles parsing of maritime notices from web pages.
-// Supports:
-// - List page crawling (extract notice links from list pages)
-// - Detail page fetching (extract structured notice data)
-// - HTML content parsing and cleaning
-// - Image recognition via VLM (for chart images, etc.)
+// Re-exports the module's generic WebpageParser for consumers who want
+// the generic version, and provides a maritime-specific WebpageParser
+// with maritime keyword defaults and Chinese-language User-Agent.
+
+// ─── Re-export module's generic webpage parser ──────────────────
+
+export { WebpageParser as GenericWebpageParser } from '@marinegis/data-crawler';
+
+// ─── Maritime-Specific Webpage Parser ───────────────────────────
+// Kept separate because it:
+// - Uses maritime-specific keywords for heuristic extraction
+// - Uses Chinese-language Accept-Language header
+// - Returns ParsedNotice[] (maritime type) instead of DataItem[]
 
 import { BaseSourceParser } from './base-parser';
 import type {
@@ -49,6 +56,8 @@ interface WebPageCrawlConfig {
   encoding?: string;
   /** Whether the source has chart images that need VLM recognition */
   hasChartImages?: boolean;
+  /** Keywords for heuristic extraction (default: maritime keywords) */
+  keywords?: string[];
 }
 
 // ─── Webpage Parser Implementation ──────────────────────────────
@@ -156,7 +165,6 @@ export class WebpageParser extends BaseSourceParser {
         notices.push(notice);
       } catch (error) {
         console.warn(`[WebpageParser] Failed to parse entry "${entry.title}":`, error);
-        // Continue with next entry on error
       }
     }
 
@@ -182,14 +190,12 @@ export class WebpageParser extends BaseSourceParser {
       return this.extractWithSelectors(html, baseUrl, config);
     }
 
-    // Strategy 2: Heuristic extraction — find all links with dates nearby
-    return this.extractHeuristic(html, baseUrl);
+    // Strategy 2: Heuristic extraction
+    return this.extractHeuristic(html, baseUrl, config);
   }
 
   /**
    * Extract entries using configured CSS selectors.
-   * Note: Since we're in a Node.js environment without a DOM,
-   * we use regex-based extraction that approximates CSS selectors.
    */
   private extractWithSelectors(
     html: string,
@@ -198,8 +204,6 @@ export class WebpageParser extends BaseSourceParser {
   ): ListPageEntry[] {
     const entries: ListPageEntry[] = [];
 
-    // Simple regex-based extraction:
-    // Find all <a> tags with href and extract text content
     const linkPattern = /<a[^>]+href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi;
     const datePattern = /(\d{4}[-/]\d{1,2}[-/]\d{1,2})|(\d{1,2}[-/]\d{1,2}[-/]\d{4})/g;
 
@@ -211,7 +215,6 @@ export class WebpageParser extends BaseSourceParser {
       if (!title || title.length < 3) continue;
       if (url.startsWith('#') || url.startsWith('javascript:')) continue;
 
-      // Look for a date near this link (within 200 characters)
       const nearbyText = html.slice(Math.max(0, match.index - 100), match.index + match[0].length + 100);
       const dateMatch = datePattern.exec(nearbyText);
       datePattern.lastIndex = 0;
@@ -225,24 +228,24 @@ export class WebpageParser extends BaseSourceParser {
         summary: '',
       });
 
-      if (entries.length >= 100) break; // Safety limit
+      if (entries.length >= 100) break;
     }
 
     return entries;
   }
 
   /**
-   * Heuristic extraction: find links that look like notice entries.
-   * Filters for links with maritime-related keywords.
+   * Heuristic extraction: find links with maritime-related keywords.
    */
   private extractHeuristic(
     html: string,
     baseUrl: string,
+    config: WebPageCrawlConfig,
   ): ListPageEntry[] {
     const entries: ListPageEntry[] = [];
 
-    // Maritime keywords to look for (multiple languages)
-    const maritimeKeywords = [
+    // Use configurable keywords with maritime defaults
+    const maritimeKeywords = config.keywords || [
       '航行警告', '航行通告', '改正通告', '海图',
       'navigational', 'warning', 'notice', 'maritime',
       'advisory', 'navarea', 'ntm', 'safety',
@@ -262,13 +265,11 @@ export class WebpageParser extends BaseSourceParser {
       if (url.startsWith('#') || url.startsWith('javascript:')) continue;
       if (url.endsWith('.pdf') || url.endsWith('.doc') || url.endsWith('.jpg')) continue;
 
-      // Check if the title or surrounding text contains maritime keywords
       const contextText = html.slice(Math.max(0, match.index - 200), match.index + match[0].length + 200).toLowerCase();
       const hasKeyword = maritimeKeywords.some((kw) => contextText.includes(kw.toLowerCase()));
 
       if (!hasKeyword) continue;
 
-      // Extract date from context
       const dateMatch = datePattern.exec(contextText);
       datePattern.lastIndex = 0;
 
@@ -289,51 +290,36 @@ export class WebpageParser extends BaseSourceParser {
 
   // ─── Detail Page Extraction ───────────────────────────────────
 
-  /**
-   * Extract the main content from a detail page HTML.
-   */
   private extractContent(
     html: string,
     contentSelector?: string,
   ): string {
     if (!contentSelector) {
-      // Heuristic: find the largest text block that's likely the main content
       return this.extractMainContent(html);
     }
 
-    // Simple regex approximation of CSS selector extraction
-    // This is a basic implementation — for complex selectors,
-    // a proper HTML parser (like cheerio) would be needed
     const classMatch = contentSelector.match(/[.#]?([\w-]+)/);
     if (classMatch) {
       const className = classMatch[1];
       if (contentSelector.startsWith('#')) {
-        // ID selector
         const idPattern = new RegExp(`<[^>]+id=["']${className}["'][^>]*>([\\s\\S]*?)(?:</(?:div|article|main|section)>)`, 'i');
         const idMatch = idPattern.exec(html);
         if (idMatch) {
           return this.stripHtml(idMatch[1]);
         }
       } else {
-        // Class selector
         const classPattern = new RegExp(`<[^>]+class=["'][^"']*${className}[^"']*["'][^>]*>([\\s\\S]*?)(?:</(?:div|article|main|section)>)`, 'i');
-        const classMatch = classPattern.exec(html);
-        if (classMatch) {
-          return this.stripHtml(classMatch[1]);
+        const classMatchResult = classPattern.exec(html);
+        if (classMatchResult) {
+          return this.stripHtml(classMatchResult[1]);
         }
       }
     }
 
-    // Fallback to heuristic extraction
     return this.extractMainContent(html);
   }
 
-  /**
-   * Extract the main content using heuristics.
-   * Looks for the largest <article>, <main>, or content div.
-   */
   private extractMainContent(html: string): string {
-    // Try common content containers
     const containers = [
       /<article[^>]*>([\s\S]*?)<\/article>/gi,
       /<main[^>]*>([\s\S]*?)<\/main>/gi,
@@ -347,7 +333,6 @@ export class WebpageParser extends BaseSourceParser {
       }
     }
 
-    // Last resort: strip all tags and return body text
     const bodyMatch = /<body[^>]*>([\s\S]*?)<\/body>/i.exec(html);
     if (bodyMatch) {
       return this.stripHtml(bodyMatch[1]);
@@ -356,17 +341,12 @@ export class WebpageParser extends BaseSourceParser {
     return this.stripHtml(html);
   }
 
-  /**
-   * Extract the title from a detail page.
-   */
   private extractTitle(html: string): string {
-    // Try <title> tag first
     const titleMatch = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(html);
     if (titleMatch) {
       return this.stripHtml(titleMatch[1]).trim();
     }
 
-    // Try <h1> tag
     const h1Match = /<h1[^>]*>([\s\S]*?)<\/h1>/i.exec(html);
     if (h1Match) {
       return this.stripHtml(h1Match[1]).trim();
@@ -377,9 +357,6 @@ export class WebpageParser extends BaseSourceParser {
 
   // ─── URL Utilities ────────────────────────────────────────────
 
-  /**
-   * Resolve a potentially relative URL against a base URL.
-   */
   private resolveUrl(baseUrl: string, url: string): string {
     if (!url) return baseUrl;
     if (url.startsWith('http://') || url.startsWith('https://')) return url;
@@ -393,7 +370,6 @@ export class WebpageParser extends BaseSourceParser {
       }
     }
 
-    // Relative URL
     try {
       const base = new URL(baseUrl);
       return `${base.protocol}//${base.host}${base.pathname.replace(/\/[^/]*$/, '')}/${url}`;
@@ -402,18 +378,13 @@ export class WebpageParser extends BaseSourceParser {
     }
   }
 
-  /**
-   * Normalize a date string to ISO format.
-   */
   private normalizeDate(dateStr: string): string | null {
-    // Handle YYYY-MM-DD or YYYY/MM/DD
     const isoMatch = dateStr.match(/(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
     if (isoMatch) {
       const [, year, month, day] = isoMatch;
       return `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}T00:00:00.000Z`;
     }
 
-    // Handle DD-MM-YYYY or DD/MM/YYYY
     const dmyMatch = dateStr.match(/(\d{1,2})[-/](\d{1,2})[-/](\d{4})/);
     if (dmyMatch) {
       const [, day, month, year] = dmyMatch;
@@ -423,12 +394,8 @@ export class WebpageParser extends BaseSourceParser {
     return null;
   }
 
-  /**
-   * Generate a reference ID from a URL.
-   */
   private generateReferenceId(url: string): string {
     if (!url) return this.simpleHash(Date.now().toString());
-    // Use the last path segment as reference ID
     try {
       const urlObj = new URL(url);
       const pathParts = urlObj.pathname.split('/').filter(Boolean);

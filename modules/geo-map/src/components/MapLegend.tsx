@@ -11,6 +11,7 @@
 
 import { useState } from 'react';
 import type { MapLegendProps } from '../types';
+import { cn } from '../utils/cn';
 
 // ---------------------------------------------------------------------------
 // Inline SVG Icons
@@ -75,9 +76,7 @@ function ChevronDownIcon() {
 // Helpers
 // ---------------------------------------------------------------------------
 
-function cn(...classes: (string | undefined | false | null)[]): string {
-  return classes.filter(Boolean).join(' ');
-}
+
 
 // ---------------------------------------------------------------------------
 // MapLegend Component

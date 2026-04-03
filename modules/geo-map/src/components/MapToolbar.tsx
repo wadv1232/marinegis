@@ -12,6 +12,7 @@
 
 import React, { useState } from 'react';
 import type { MapToolbarProps } from '../types';
+import { cn } from '../utils/cn';
 
 // ---------------------------------------------------------------------------
 // Inline SVG Icons (no external dependency)
@@ -237,9 +238,7 @@ function ToolbarButton({
 // Helper to merge class names
 // ---------------------------------------------------------------------------
 
-function cn(...classes: (string | undefined | false | null)[]): string {
-  return classes.filter(Boolean).join(' ');
-}
+
 
 // ---------------------------------------------------------------------------
 // MapToolbar Component

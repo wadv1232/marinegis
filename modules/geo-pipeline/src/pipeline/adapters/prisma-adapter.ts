@@ -27,7 +27,7 @@ export interface PrismaAdapterConfig {
     pipelineRun?: string;
     /** Model name for raw data sources (default: 'rawDataSource'). */
     rawDataSource?: string;
-    /** Model name for stored items (default: 'maritimeNotice'). */
+    /** Model name for stored items (default: 'item'). */
     item?: string;
   };
 }
@@ -91,7 +91,7 @@ export function createPrismaAdapter(config: PrismaAdapterConfig): StorageAdapter
   const models = {
     pipelineRun: config.modelNames?.pipelineRun || 'pipelineRun',
     rawDataSource: config.modelNames?.rawDataSource || 'rawDataSource',
-    item: config.modelNames?.item || 'maritimeNotice',
+    item: config.modelNames?.item || 'item',
   };
 
   return {

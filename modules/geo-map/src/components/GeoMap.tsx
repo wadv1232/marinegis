@@ -23,6 +23,7 @@ import { useMapResize } from '../hooks/useMapResize';
 import { clusterItems, buildPriorityRank } from '../utils/clustering';
 import { formatCoordinates } from '../utils/geo';
 import { MapLegend } from './MapLegend';
+import { cn } from '../utils/cn';
 
 // ---------------------------------------------------------------------------
 // Defaults
@@ -299,12 +300,7 @@ function buildLegendItems(
   return legend;
 }
 
-/**
- * Merge class names, filtering out falsy values.
- */
-function cn(...classes: (string | undefined | false | null)[]): string {
-  return classes.filter(Boolean).join(' ');
-}
+
 
 // ---------------------------------------------------------------------------
 // Default Tile Layers

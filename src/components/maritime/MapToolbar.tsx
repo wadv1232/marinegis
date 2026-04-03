@@ -1,5 +1,15 @@
 'use client';
 
+// =============================================================================
+// MapToolbar — thin wrapper around @marinegis/geo-map MapToolbar component
+// =============================================================================
+// Adds maritime-specific icon rendering (lucide-react) and Chinese tooltip
+// labels on top of the generic MapToolbar from the module.
+// Maintains the original prop interface (noticesVisible / onToggleNotices)
+// for backward compatibility with consumer components.
+// =============================================================================
+
+import React from 'react';
 import {
   Layers,
   List,
@@ -9,13 +19,11 @@ import {
   Maximize,
   Minimize,
 } from 'lucide-react';
-import { cn } from '@/lib/utils';
-import { Button } from '@/components/ui/button';
-import {
-  Tooltip,
-  TooltipTrigger,
-  TooltipContent,
-} from '@/components/ui/tooltip';
+import { MapToolbar as GeoMapToolbar } from '@marinegis/geo-map';
+
+// ---------------------------------------------------------------------------
+// Public types (backward-compatible API)
+// ---------------------------------------------------------------------------
 
 interface MapToolbarProps {
   layersVisible: boolean;
@@ -30,43 +38,23 @@ interface MapToolbarProps {
   className?: string;
 }
 
-function ToolbarButton({
-  icon: Icon,
-  tooltip,
-  active,
-  onClick,
-  disabled,
-}: {
-  icon: React.ComponentType<{ className?: string }>;
-  tooltip: string;
-  active?: boolean;
-  onClick: () => void;
-  disabled?: boolean;
-}) {
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <Button
-          variant="ghost"
-          size="icon"
-          onClick={onClick}
-          disabled={disabled}
-          className={cn(
-            'h-9 w-9 rounded-lg transition-all duration-150 shadow-md',
-            'bg-slate-900/90 border border-slate-700/50 backdrop-blur-sm',
-            'text-slate-400 hover:text-slate-200 hover:bg-slate-800 hover:border-slate-600',
-            active && 'bg-cyan-500/15 border-cyan-500/30 text-cyan-400 hover:bg-cyan-500/25 hover:text-cyan-300',
-          )}
-        >
-          <Icon className="h-4 w-4" />
-        </Button>
-      </TooltipTrigger>
-      <TooltipContent side="left" className="bg-slate-800 text-slate-200 border-slate-700 text-xs">
-        {tooltip}
-      </TooltipContent>
-    </Tooltip>
-  );
-}
+// ---------------------------------------------------------------------------
+// Icon mapping (lucide-react → module action names)
+// ---------------------------------------------------------------------------
+
+const MARITIME_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
+  layers: Layers,
+  list: List,
+  zoomIn: ZoomIn,
+  zoomOut: ZoomOut,
+  resetView: Home,
+  fullscreen: Maximize,
+  exitFullscreen: Minimize,
+};
+
+// ---------------------------------------------------------------------------
+// Component
+// ---------------------------------------------------------------------------
 
 export function MapToolbar({
   layersVisible,
@@ -81,52 +69,28 @@ export function MapToolbar({
   className,
 }: MapToolbarProps) {
   return (
-    <div
-      className={cn(
-        'flex flex-col gap-1.5 z-[1000]',
-        className,
-      )}
-    >
-      <ToolbarButton
-        icon={Layers}
-        tooltip="图层面板"
-        active={layersVisible}
-        onClick={onToggleLayers}
-      />
-      <ToolbarButton
-        icon={List}
-        tooltip="通告列表"
-        active={noticesVisible}
-        onClick={onToggleNotices}
-      />
-
-      {/* Separator */}
-      <div className="mx-2 h-px bg-slate-700/60" />
-
-      <ToolbarButton
-        icon={ZoomIn}
-        tooltip="放大"
-        onClick={onZoomIn}
-      />
-      <ToolbarButton
-        icon={ZoomOut}
-        tooltip="缩小"
-        onClick={onZoomOut}
-      />
-      <ToolbarButton
-        icon={Home}
-        tooltip="复位视图"
-        onClick={onResetView}
-      />
-
-      {/* Separator */}
-      <div className="mx-2 h-px bg-slate-700/60" />
-
-      <ToolbarButton
-        icon={isFullscreen ? Minimize : Maximize}
-        tooltip={isFullscreen ? '退出全屏' : '全屏'}
-        onClick={onFullscreen}
-      />
-    </div>
+    <GeoMapToolbar
+      layersVisible={layersVisible}
+      listVisible={noticesVisible}
+      isFullscreen={isFullscreen}
+      onToggleLayers={onToggleLayers}
+      onToggleList={onToggleNotices}
+      onZoomIn={onZoomIn}
+      onZoomOut={onZoomOut}
+      onResetView={onResetView}
+      onFullscreen={onFullscreen}
+      className={className}
+      labelLayers="图层面板"
+      labelList="通告列表"
+      labelZoomIn="放大"
+      labelZoomOut="缩小"
+      labelResetView="复位视图"
+      labelFullscreen="全屏"
+      labelExitFullscreen="退出全屏"
+      renderIcon={(action) => {
+        const Icon = MARITIME_ICONS[action];
+        return Icon ? <Icon className="h-4 w-4" /> : null;
+      }}
+    />
   );
 }

@@ -26,6 +26,18 @@
     "paths": {
       "@/*": [
         "./src/*"
+      ],
+      "@marinegis/geo-map": [
+        "./modules/geo-map/src/index.ts"
+      ],
+      "@marinegis/geo-map/geo-map": [
+        "./modules/geo-map/src/components/GeoMap.tsx"
+      ],
+      "@marinegis/data-crawler": [
+        "./modules/data-crawler/src/index.ts"
+      ],
+      "@marinegis/geo-pipeline": [
+        "./modules/geo-pipeline/src/index.ts"
       ]
     }
   },

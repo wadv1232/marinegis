@@ -1,11 +1,20 @@
 // ============================================
 // Maritime GIS - Abstract Base Parser
 // ============================================
-// Provides common utilities for all parsers:
-// - GeoJSON generation
-// - LLM-based geographic info extraction
-// - Notice classification and severity determination
-// - HTTP fetch helpers
+// Re-exports the module's generic BaseDataParser for consumers who want
+// the generic version, and provides a maritime-specific BaseSourceParser
+// with LLM-based geo extraction and maritime classification.
+
+// ─── Re-export module's generic base parser ──────────────────────
+
+export { BaseDataParser } from '@marinegis/data-crawler';
+export type { ResolvedParseOptions } from '@marinegis/data-crawler';
+
+// ─── Maritime-Specific Base Parser ───────────────────────────────
+// Kept separate because BaseSourceParser has hardcoded maritime behavior:
+// - LLM-based geo extraction via /api/admin/parse-geo endpoint
+// - Maritime notice classification with type/severity patterns
+// - Fallback coordinate lookup from REGION_COORDS/COUNTRY_COORDS
 
 import type {
   SourceParser,
@@ -18,8 +27,6 @@ import type {
   SourceConfig,
 } from './types';
 import { REGION_COORDS, COUNTRY_COORDS } from '../maritime/constants';
-
-// ─── Abstract Base Parser ───────────────────────────────────────
 
 export abstract class BaseSourceParser implements SourceParser {
   abstract readonly type: string;
