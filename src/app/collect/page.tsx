@@ -7,10 +7,11 @@ import { motion, AnimatePresence } from 'framer-motion';
 import {
   Anchor, Compass, Loader2, MapPin, Activity, ArrowLeft,
   PanelLeftClose, PanelLeft, PanelRightClose, PanelRight,
-  RefreshCw, X,
+  RefreshCw, Zap, Satellite,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip';
 import { MaritimeNotice } from '@/components/maritime/types';
 import type { MapControls } from '@/components/maritime/MaritimeMap';
 import { PipelinePanel, type PipelineStageResult, type PipelineRunResult, type PipelineHistoryItem } from '@/components/maritime/PipelinePanel';
@@ -28,8 +29,11 @@ function MapLoadingSkeleton() {
   return (
     <div className="flex-1 flex items-center justify-center bg-[#0a1929]">
       <div className="flex flex-col items-center gap-3">
-        <div className="h-10 w-10 rounded-full border-2 border-cyan-500/30 border-t-cyan-400 animate-spin" />
-        <span className="text-sm text-slate-400">加载地图...</span>
+        <div className="relative">
+          <div className="h-10 w-10 rounded-full border-2 border-cyan-500/30 border-t-cyan-400 animate-spin" />
+          <Satellite className="h-4 w-4 text-cyan-400/60 absolute inset-0 m-auto" />
+        </div>
+        <span className="text-xs text-slate-400">加载地图中...</span>
       </div>
     </div>
   );
@@ -330,13 +334,21 @@ export default function CollectPage() {
       >
         {/* Left: Back + Brand */}
         <div className="flex items-center gap-2.5 shrink-0">
-          <Link
-            href="/"
-            className="inline-flex items-center justify-center h-8 w-8 rounded-lg text-white/70 hover:text-white hover:bg-white/10 transition-colors"
-          >
-            <ArrowLeft className="h-4 w-4" />
-          </Link>
-          <div className="h-7 w-7 rounded-md bg-white/15 backdrop-blur-sm flex items-center justify-center">
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Link
+                href="/"
+                aria-label="返回首页"
+                className="inline-flex items-center justify-center h-8 w-8 rounded-lg text-white/70 hover:text-white hover:bg-white/10 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-white/30"
+              >
+                <ArrowLeft className="h-4 w-4" />
+              </Link>
+            </TooltipTrigger>
+            <TooltipContent side="bottom" className="bg-gray-900 border-gray-700 text-gray-300 text-[10px]">
+              返回首页
+            </TooltipContent>
+          </Tooltip>
+          <div className="h-7 w-7 rounded-md bg-white/15 backdrop-blur-sm flex items-center justify-center border border-white/10">
             <Anchor className="h-4 w-4 text-white" />
           </div>
           <div className="flex flex-col leading-none">
@@ -379,39 +391,54 @@ export default function CollectPage() {
         {/* Right: Panel toggles + Refresh */}
         <div className="flex items-center gap-1 shrink-0">
           {/* Desktop panel toggles */}
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={() => setLeftPanelOpen((v) => !v)}
-            className={`hidden lg:flex h-8 w-8 rounded-lg ${
-              leftPanelOpen
-                ? 'text-white/70 hover:text-white hover:bg-white/10'
-                : 'text-white/40 hover:text-white/70 hover:bg-white/5'
-            }`}
-            title="切换左侧面板"
-          >
-            {leftPanelOpen ? <PanelLeftClose className="h-4 w-4" /> : <PanelLeft className="h-4 w-4" />}
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={() => setRightPanelOpen((v) => !v)}
-            className={`hidden lg:flex h-8 w-8 rounded-lg ${
-              rightPanelOpen
-                ? 'text-white/70 hover:text-white hover:bg-white/10'
-                : 'text-white/40 hover:text-white/70 hover:bg-white/5'
-            }`}
-            title="切换右侧面板"
-          >
-            {rightPanelOpen ? <PanelRightClose className="h-4 w-4" /> : <PanelRight className="h-4 w-4" />}
-          </Button>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={() => setLeftPanelOpen((v) => !v)}
+                aria-label={leftPanelOpen ? '关闭左侧面板' : '打开左侧面板'}
+                className={`hidden lg:flex h-8 w-8 rounded-lg transition-colors ${
+                  leftPanelOpen
+                    ? 'text-white/70 hover:text-white hover:bg-white/10'
+                    : 'text-white/40 hover:text-white/70 hover:bg-white/5'
+                }`}
+              >
+                {leftPanelOpen ? <PanelLeftClose className="h-4 w-4" /> : <PanelLeft className="h-4 w-4" />}
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent side="bottom" className="bg-gray-900 border-gray-700 text-gray-300 text-[10px]">
+              {leftPanelOpen ? '关闭管道面板' : '打开管道面板'}
+            </TooltipContent>
+          </Tooltip>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={() => setRightPanelOpen((v) => !v)}
+                aria-label={rightPanelOpen ? '关闭右侧面板' : '打开右侧面板'}
+                className={`hidden lg:flex h-8 w-8 rounded-lg transition-colors ${
+                  rightPanelOpen
+                    ? 'text-white/70 hover:text-white hover:bg-white/10'
+                    : 'text-white/40 hover:text-white/70 hover:bg-white/5'
+                }`}
+              >
+                {rightPanelOpen ? <PanelRightClose className="h-4 w-4" /> : <PanelRight className="h-4 w-4" />}
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent side="bottom" className="bg-gray-900 border-gray-700 text-gray-300 text-[10px]">
+              {rightPanelOpen ? '关闭详情面板' : '打开详情面板'}
+            </TooltipContent>
+          </Tooltip>
 
           {/* Mobile panel toggles */}
           <Button
             variant="ghost"
             size="icon"
             onClick={() => { setMobileLeftOpen((v) => !v); setMobileRightOpen(false); }}
-            className="lg:hidden h-8 w-8 text-white/70 hover:text-white hover:bg-white/10 rounded-lg"
+            aria-label="打开管道面板"
+            className="lg:hidden h-8 w-8 text-white/70 hover:text-white hover:bg-white/10 rounded-lg transition-colors"
           >
             <PanelLeft className="h-4 w-4" />
           </Button>
@@ -419,20 +446,29 @@ export default function CollectPage() {
             variant="ghost"
             size="icon"
             onClick={() => { setMobileRightOpen((v) => !v); setMobileLeftOpen(false); }}
-            className="lg:hidden h-8 w-8 text-white/70 hover:text-white hover:bg-white/10 rounded-lg"
+            aria-label="打开详情面板"
+            className="lg:hidden h-8 w-8 text-white/70 hover:text-white hover:bg-white/10 rounded-lg transition-colors"
           >
             <PanelRight className="h-4 w-4" />
           </Button>
 
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={handleRefresh}
-            disabled={isLoading}
-            className="h-8 w-8 text-white/70 hover:text-white hover:bg-white/10 rounded-lg"
-          >
-            <RefreshCw className={`h-3.5 w-3.5 ${isLoading ? 'animate-spin' : ''}`} />
-          </Button>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={handleRefresh}
+                disabled={isLoading}
+                aria-label="刷新数据"
+                className="h-8 w-8 text-white/70 hover:text-white hover:bg-white/10 rounded-lg transition-colors"
+              >
+                <RefreshCw className={`h-3.5 w-3.5 ${isLoading ? 'animate-spin' : ''}`} />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent side="bottom" className="bg-gray-900 border-gray-700 text-gray-300 text-[10px]">
+              刷新数据
+            </TooltipContent>
+          </Tooltip>
         </div>
       </header>
 
@@ -522,7 +558,7 @@ export default function CollectPage() {
                 animate={{ x: 0 }}
                 exit={{ x: -300 }}
                 transition={{ duration: 0.25, ease: 'easeInOut' }}
-                className="fixed left-0 top-12 bottom-0 z-50 w-[300px] lg:hidden shadow-2xl"
+                className="fixed left-0 top-12 bottom-0 z-50 w-[300px] lg:hidden shadow-2xl bg-gray-900 border-r border-gray-700/60"
               >
                 <PipelinePanel
                   stages={pipelineStages}
@@ -557,7 +593,7 @@ export default function CollectPage() {
                 animate={{ x: 0 }}
                 exit={{ x: 380 }}
                 transition={{ duration: 0.25, ease: 'easeInOut' }}
-                className="fixed right-0 top-12 bottom-0 z-50 w-[340px] lg:hidden shadow-2xl"
+                className="fixed right-0 top-12 bottom-0 z-50 w-[340px] lg:hidden shadow-2xl bg-gray-900 border-l border-gray-700/60"
               >
                 <StageDetailPanel
                   selectedStageId={selectedStageId}
