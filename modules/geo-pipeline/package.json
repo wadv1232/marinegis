@@ -1,0 +1,11 @@
+{
+  "name": "@marinegis/geo-pipeline",
+  "version": "1.0.0",
+  "description": "Reusable GeoJSON validation and data pipeline engine for geospatial data processing",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "devDependencies": {
+    "typescript": "^5"
+  },
+  "license": "MIT"
+}
