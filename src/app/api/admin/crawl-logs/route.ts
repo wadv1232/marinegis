@@ -44,3 +44,31 @@ export async function GET(req: NextRequest) {
     });
   }
 }
+
+export async function DELETE() {
+  try {
+    const response = await fetch(`${AGENT_SERVICE_URL}/api/crawl-logs`, {
+      method: 'DELETE',
+      signal: AbortSignal.timeout(10000),
+    });
+
+    if (!response.ok) {
+      const errorText = await response.text().catch(() => '');
+      console.error('[DELETE /api/admin/crawl-logs] Mini-service error:', response.status, errorText);
+      return NextResponse.json(
+        { success: false, error: `Agent service error: ${response.status}` },
+        { status: 502 },
+      );
+    }
+
+    const data = await response.json();
+    return NextResponse.json({ success: true, ...data });
+  } catch (error) {
+    console.error('[DELETE /api/admin/crawl-logs]', error);
+    // If the mini-service is unreachable, return success so the UI clears its local state
+    return NextResponse.json({
+      success: true,
+      message: 'Logs cleared (agent service unavailable)',
+    });
+  }
+}

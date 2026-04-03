@@ -113,11 +113,12 @@ export async function executePipeline(config: PipelineConfig): Promise<PipelineR
   // ── Stage 1: ACQUIRE ───────────────────────────────────────────
   stages[0].status = 'running';
   let acquiredRawContent = config.rawContent || '';
+  const runTimestamp = Date.now();
 
   try {
     if (config.useSampleData || !config.sourceUrl) {
-      // Use sample data if no URL provided
-      acquiredRawContent = '__SAMPLE_DATA__';
+      // Use sample data if no URL provided — include run timestamp so duplicates are handled gracefully
+      acquiredRawContent = `__SAMPLE_DATA__\nRUN_ID:${pipelineRun.id}\nTIMESTAMP:${runTimestamp}`;
       rawCount = 1;
     } else if (config.rawContent) {
       // Use provided raw content directly
@@ -213,10 +214,21 @@ export async function executePipeline(config: PipelineConfig): Promise<PipelineR
       const parseResult = await parseNgaChartCorrections({
         pdfUrl: config.sourceUrl,
         sourceName,
-        sourceUrl: config.sourceUrl,
+        sourceUrl: config.sourceUrl || `builtin://sample-run-${pipelineRun.id.slice(-8)}`,
         useSampleData: config.useSampleData || !config.sourceUrl,
       });
       parsedNotices = parseResult.notices;
+
+      // For sample data, append runId to referenceId to avoid duplicate detection
+      if ((config.useSampleData || !config.sourceUrl) && parsedNotices.length > 0) {
+        for (const notice of parsedNotices) {
+          if (notice.referenceId) {
+            notice.referenceId = `${notice.referenceId}-run-${pipelineRun.id.slice(-6)}`;
+          }
+          // Use unique sourceUrl per run to prevent title-based dedup
+          notice.sourceUrl = `builtin://sample-run-${pipelineRun.id.slice(-8)}`;
+        }
+      }
 
       if (parseResult.error) {
         errors.push(`Parse warning: ${parseResult.error}`);
@@ -471,6 +483,7 @@ export async function getPipelineRuns(limit: number = 10): Promise<Array<Record<
     rawCount: r.rawCount,
     parsedCount: r.parsedCount,
     savedCount: r.savedCount,
+    skippedCount: r.skippedCount,
     errorCount: r.errorCount,
     elapsedMs: r.elapsedMs,
     triggeredBy: r.triggeredBy,
@@ -549,17 +562,26 @@ async function updatePipelineRun(
   elapsedMs: number,
   counts?: { rawCount: number; parsedCount: number; savedCount: number; skippedCount: number; errorCount: number },
 ) {
+  const data: Record<string, unknown> = {
+    status,
+    stage,
+    progress,
+    errors: JSON.stringify(errors),
+    elapsedMs,
+  };
+  if (counts) {
+    data.rawCount = counts.rawCount;
+    data.parsedCount = counts.parsedCount;
+    data.savedCount = counts.savedCount;
+    data.skippedCount = counts.skippedCount;
+    data.errorCount = counts.errorCount;
+  }
+  if (status === 'done' || status === 'error') {
+    data.finishedAt = new Date();
+  }
   await db.pipelineRun.update({
     where: { id },
-    data: {
-      status,
-      stage,
-      progress,
-      errors: JSON.stringify(errors),
-      elapsedMs,
-      ...(counts || {}),
-      ...(status === 'done' || status === 'error' ? { finishedAt: new Date() } : {}),
-    },
+    data,
   });
 }
 

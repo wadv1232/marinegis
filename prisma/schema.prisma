@@ -171,6 +171,7 @@ model PipelineRun {
   rawCount      Int       @default(0)             // Raw sources acquired
   parsedCount   Int       @default(0)             // Items parsed
   savedCount    Int       @default(0)             // Items saved to MaritimeNotice
+  skippedCount  Int       @default(0)             // Duplicates skipped
   errorCount    Int       @default(0)
   errors        String    @default("[]")          // JSON array of error messages
   config        String    @default("{}")          // Pipeline configuration (JSON)

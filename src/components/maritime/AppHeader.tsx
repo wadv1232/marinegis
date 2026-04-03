@@ -24,8 +24,6 @@ interface AppHeaderProps {
   isLoading: boolean;
   onSearch: (query: string) => void;
   onRefresh: () => void;
-  onOpenAdmin?: () => void;
-  onOpenAgentPanel?: () => void;
 }
 
 const ROLE_LABELS: Record<string, string> = {
@@ -41,8 +39,6 @@ export function AppHeader({
   isLoading,
   onSearch,
   onRefresh,
-  onOpenAdmin,
-  onOpenAgentPanel,
 }: AppHeaderProps) {
   const { data: session } = useSession();
   const [loginOpen, setLoginOpen] = useState(false);
@@ -105,21 +101,23 @@ export function AppHeader({
             </div>
           )}
 
-          {/* Data Collection Agent */}
+          {/* Data Pipeline */}
           <Tooltip>
             <TooltipTrigger asChild>
               <Button
                 variant="ghost"
                 size="sm"
-                onClick={onOpenAgentPanel}
+                asChild
                 className="h-8 gap-1.5 px-2.5 text-white/80 hover:text-white hover:bg-emerald-500/15 rounded-lg border border-emerald-400/20 hover:border-emerald-400/40 transition-all"
               >
-                <Bot className="h-3.5 w-3.5 text-emerald-400" />
-                <span className="text-xs font-medium hidden sm:inline">数据采集</span>
+                <Link href="/collect">
+                  <Bot className="h-3.5 w-3.5 text-emerald-400" />
+                  <span className="text-xs font-medium hidden sm:inline">数据管道</span>
+                </Link>
               </Button>
             </TooltipTrigger>
             <TooltipContent side="bottom" className="bg-slate-800 text-slate-200 border-slate-700">
-              数据采集代理
+              统一数据管道
             </TooltipContent>
           </Tooltip>
 

@@ -42,6 +42,7 @@ export interface MaritimeMapProps {
   selectedNoticeId?: string | null;
   onSelectNotice?: (id: string) => void;
   onMapControls?: (controls: MapControls) => void;
+  highlightNoticeIds?: Set<string>;
   className?: string;
 }
 
@@ -92,9 +93,14 @@ function formatDate(iso?: string): string {
   }
 }
 
-function createMarkerIcon(color: string, _title: string): L.DivIcon {
+function createMarkerIcon(color: string, _title: string, isHighlighted: boolean = false): L.DivIcon {
+  const highlightClass = isHighlighted ? 'maritime-marker-highlight' : '';
+  const highlightRing = isHighlighted
+    ? `<div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:40px;height:40px;border-radius:50%;border:3px solid ${color};opacity:0.6;animation:maritime-pulse-ring 1.5s ease-out infinite;pointer-events:none;"></div>`
+    : '';
   const html = `
-    <div style="position:relative;width:28px;height:36px;">
+    <div class="${highlightClass}" style="position:relative;width:28px;height:36px;">
+      ${highlightRing}
       <div
         style="
           position:absolute;top:0;left:50%;transform:translateX(-50%);
@@ -102,6 +108,7 @@ function createMarkerIcon(color: string, _title: string): L.DivIcon {
           background:${color};
           border:2px solid rgba(255,255,255,0.9);
           box-shadow:0 2px 8px rgba(0,0,0,0.4);
+          z-index:2;
         "
       ></div>
       <div
@@ -112,6 +119,7 @@ function createMarkerIcon(color: string, _title: string): L.DivIcon {
           border-right:7px solid transparent;
           border-top:10px solid ${color};
           filter:drop-shadow(0 2px 4px rgba(0,0,0,0.3));
+          z-index:2;
         "
       ></div>
     </div>
@@ -330,6 +338,19 @@ function injectPopupStyles() {
       background: transparent !important;
       border: none !important;
     }
+    @keyframes maritime-pulse-ring {
+      0% { transform: translate(-50%, -50%) scale(0.8); opacity: 0.8; }
+      70% { transform: translate(-50%, -50%) scale(1.6); opacity: 0; }
+      100% { transform: translate(-50%, -50%) scale(1.6); opacity: 0; }
+    }
+    .maritime-marker-highlight {
+      animation: maritime-marker-bounce 0.6s ease-out;
+    }
+    @keyframes maritime-marker-bounce {
+      0% { transform: scale(0.3); opacity: 0; }
+      50% { transform: scale(1.2); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
   `;
   document.head.appendChild(style);
 }
@@ -343,6 +364,7 @@ export function MaritimeMap({
   selectedNoticeId,
   onSelectNotice,
   onMapControls,
+  highlightNoticeIds,
   className,
 }: MaritimeMapProps) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -480,14 +502,34 @@ export function MaritimeMap({
 
     mapRef.current = map;
 
-    // Handle resize
+    // Handle resize and initial layout
     const handleResize = () => {
       map.invalidateSize();
     };
     window.addEventListener('resize', handleResize);
 
+    // ResizeObserver: automatically invalidate map when container size changes
+    // (e.g., sidebar toggle, panel slide-in/out)
+    let resizeObserver: ResizeObserver | null = null;
+    if (containerRef.current && typeof ResizeObserver !== 'undefined') {
+      let rafId: number | null = null;
+      resizeObserver = new ResizeObserver(() => {
+        if (rafId) cancelAnimationFrame(rafId);
+        rafId = requestAnimationFrame(() => {
+          map.invalidateSize();
+          rafId = null;
+        });
+      });
+      resizeObserver.observe(containerRef.current);
+    }
+
+    // Invalidate size after a short delay to handle flex layout timing
+    setTimeout(() => map.invalidateSize(), 100);
+    setTimeout(() => map.invalidateSize(), 500);
+
     return () => {
       window.removeEventListener('resize', handleResize);
+      resizeObserver?.disconnect();
       markersLayerRef.current = null;
       map.remove();
       mapRef.current = null;
@@ -548,7 +590,8 @@ export function MaritimeMap({
     // Add single markers
     for (const notice of singles) {
       const color = SEVERITY_COLORS[notice.severity] ?? '#06b6d4';
-      const icon = createMarkerIcon(color, notice.title);
+      const isHighlighted = highlightNoticeIds?.has(notice.id) ?? false;
+      const icon = createMarkerIcon(color, notice.title, isHighlighted);
 
       const marker = L.marker([notice.latitude, notice.longitude], { icon });
       marker.bindTooltip(notice.title, {
@@ -573,7 +616,7 @@ export function MaritimeMap({
       const bounds = L.latLngBounds(filtered.map((n) => [n.latitude, n.longitude] as L.LatLngTuple));
       map.fitBounds(bounds, { padding: [40, 40], maxZoom: 10 });
     }
-  }, [notices, visibleSeverities, onSelectNotice, zoomLevel]);
+  }, [notices, visibleSeverities, onSelectNotice, zoomLevel, highlightNoticeIds]);
 
   // -----------------------------------------------------------------------
   // Handle selected notice – open its popup
@@ -612,6 +655,21 @@ export function MaritimeMap({
   }, [selectedNoticeId, notices]);
 
   // -----------------------------------------------------------------------
+  // Auto-focus map on highlighted notices
+  // -----------------------------------------------------------------------
+  useEffect(() => {
+    if (!highlightNoticeIds || highlightNoticeIds.size === 0 || !mapRef.current) return;
+
+    const highlightedNotices = notices.filter((n) => highlightNoticeIds.has(n.id));
+    if (highlightedNotices.length === 0) return;
+
+    const bounds = L.latLngBounds(
+      highlightedNotices.map((n) => [n.latitude, n.longitude] as L.LatLngTuple),
+    );
+    mapRef.current.fitBounds(bounds, { padding: [60, 60], maxZoom: 8, animate: true });
+  }, [highlightNoticeIds, notices]);
+
+  // -----------------------------------------------------------------------
   // Render
   // -----------------------------------------------------------------------
 
@@ -623,10 +681,10 @@ export function MaritimeMap({
     <div
       ref={fullscreenWrapperRef}
       style={wrapperStyle ?? undefined}
-      className={cn('relative overflow-hidden', className)}
+      className={cn('absolute inset-0 overflow-hidden', className)}
     >
       {/* Map container */}
-      <div ref={containerRef} className="h-full w-full" style={{ minHeight: 400 }} />
+      <div ref={containerRef} className="h-full w-full" style={{ minHeight: 0 }} />
 
       {/* Legend (includes coordinates, zoom level, and severity legend) */}
       <MapLegend

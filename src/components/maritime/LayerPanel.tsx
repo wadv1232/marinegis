@@ -6,11 +6,11 @@ import {
   ChevronDown,
   ChevronRight,
   Bot,
-  Play,
   Anchor,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
+import Link from 'next/link';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Separator } from '@/components/ui/separator';
@@ -26,7 +26,6 @@ interface LayerPanelProps {
   visibleLayers: Set<string>;
   onToggleLayer: (key: string) => void;
   notices: MaritimeNotice[];
-  onOpenAgentPanel: () => void;
   className?: string;
 }
 
@@ -71,7 +70,6 @@ export function LayerPanel({
   visibleLayers,
   onToggleLayer,
   notices,
-  onOpenAgentPanel,
   className,
 }: LayerPanelProps) {
   const typeCounts = useMemo(() => countByType(notices), [notices]);
@@ -244,12 +242,14 @@ export function LayerPanel({
       {/* Bottom Actions */}
       <div className="p-3 space-y-2">
         <Button
-          onClick={onOpenAgentPanel}
+          asChild
           variant="outline"
           className="w-full h-8 text-xs gap-2 border-slate-700 text-slate-300 hover:bg-slate-800 hover:text-emerald-400 hover:border-emerald-500/30"
         >
-          <Bot className="h-3.5 w-3.5" />
-          代理管理
+          <Link href="/collect">
+            <Bot className="h-3.5 w-3.5" />
+            数据管道
+          </Link>
         </Button>
       </div>
     </aside>

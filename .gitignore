@@ -72,3 +72,10 @@ review-2-report.md
 
 # Download directory
 /download/
+
+# Mini-services (independent bun projects)
+mini-services/*/node_modules
+mini-services/*/.next
+
+# Temp files
+/tmp/

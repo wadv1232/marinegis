@@ -7,7 +7,6 @@ import { Button } from '@/components/ui/button';
 import { AppHeader } from '@/components/maritime/AppHeader';
 import { LayerPanel } from '@/components/maritime/LayerPanel';
 import { MapToolbar } from '@/components/maritime/MapToolbar';
-import { AgentPanel } from '@/components/maritime/AgentPanel';
 import { NoticeListPanel } from '@/components/maritime/NoticeListPanel';
 import { NoticeDetailPanel } from '@/components/maritime/NoticeDetailPanel';
 import { MaritimeNotice } from '@/components/maritime/types';
@@ -34,7 +33,6 @@ export default function Home() {
   // ── Core State ──────────────────────────────────────────────
   const [notices, setNotices] = useState<MaritimeNotice[]>([]);
   const [selectedNoticeId, setSelectedNoticeId] = useState<string | null>(null);
-  const [agentPanelOpen, setAgentPanelOpen] = useState(false);
   const [showNoticePanel, setShowNoticePanel] = useState(false);
   const [showLayerPanel, setShowLayerPanel] = useState(true);
   const [refreshKey, setRefreshKey] = useState(0);
@@ -142,10 +140,6 @@ export default function Home() {
     setRefreshKey((k) => k + 1);
   }, []);
 
-  const handleNoticesUpdate = useCallback(() => {
-    setRefreshKey((k) => k + 1);
-  }, []);
-
   const handleSelectNotice = useCallback((id: string) => {
     setSelectedNoticeId(id);
   }, []);
@@ -213,7 +207,6 @@ export default function Home() {
         isLoading={isLoading}
         onSearch={setSearchQuery}
         onRefresh={handleRefresh}
-        onOpenAgentPanel={() => setAgentPanelOpen(true)}
       />
 
       {/* ── Main Content Area ──────────────────────────────── */}
@@ -228,7 +221,6 @@ export default function Home() {
             visibleLayers={visibleLayers}
             onToggleLayer={handleToggleLayer}
             notices={notices}
-            onOpenAgentPanel={() => setAgentPanelOpen(true)}
           />
         </div>
 
@@ -316,13 +308,6 @@ export default function Home() {
           </div>
         )}
       </div>
-
-      {/* ── Agent Panel (overlay) ──────────────────────────── */}
-      <AgentPanel
-        isOpen={agentPanelOpen}
-        onClose={() => setAgentPanelOpen(false)}
-        onNoticesUpdate={handleNoticesUpdate}
-      />
 
       {/* ── Footer ─────────────────────────────────────────── */}
       <footer
