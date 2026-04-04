@@ -1227,9 +1227,8 @@ export function AdminPanel({ open, onOpenChange, onNoticesUpdate, embedded = fal
     { key: 'maplayers', label: '地图图层', icon: Layers, description: '管理地图底图和叠加层数据源' },
   ];
 
-  // --- Render: Embedded (Full Page) ---
-  if (embedded) {
-    return (
+  // --- Render: Main Content --------------------------------
+  const mainContent = embedded ? (
       <div className="flex h-screen bg-gray-950 text-gray-100 overflow-hidden">
         <aside className="w-64 shrink-0 border-r border-gray-800 flex flex-col bg-gray-900/50">
           <div className="px-5 py-4 border-b border-gray-800 shrink-0">
@@ -1339,12 +1338,7 @@ export function AdminPanel({ open, onOpenChange, onNoticesUpdate, embedded = fal
           </div>
         </main>
       </div>
-    );
-  }
-
-  // --- Render: Dialog Mode --------------------------------
-  return (
-    <>
+    ) : (
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent
           className="bg-gray-900 border-gray-700 text-gray-100 max-w-[95vw] h-[90vh] flex flex-col p-0 gap-0 [&>button]:hidden"
@@ -2707,6 +2701,11 @@ export function AdminPanel({ open, onOpenChange, onNoticesUpdate, embedded = fal
           </Tabs>
         </DialogContent>
       </Dialog>
+    );
+
+  return (
+    <>
+      {mainContent}
 
       {/* -- Add/Edit Source Dialog ------------------------ */}
       <Dialog open={formOpen} onOpenChange={setFormOpen}>
