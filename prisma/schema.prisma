@@ -1,0 +1,203 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  name          String
+  password      String
+  role          String    @default("navigator") // navigator, fleet_manager, data_admin, sysadmin
+  avatar        String    @default("")
+  isActive      Boolean   @default(true)
+  lastLoginAt   DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  notices       MaritimeNotice[]
+  auditLogs     AuditLog[]
+}
+
+model MaritimeAgent {
+  id          String   @id @default(cuid())
+  name        String
+  country     String   @default("")
+  organization String  @default("")
+  description String   @default("")
+  sourceType  String   @default("web_search") // web_search, rss, api
+  searchConfig String  @default("{}")         // JSON: search keywords, regions, etc.
+  status      String   @default("active")     // active, paused, error
+  schedule    String   @default("")           // cron expression or interval
+  lastRunAt   DateTime?
+  lastRunStatus String @default("")
+  lastRunError String  @default("")
+  noticeCount Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  notices     MaritimeNotice[]
+  auditLogs   AuditLog[]
+}
+
+model MaritimeNotice {
+  id          String   @id @default(cuid())
+  agentId     String
+  agent       MaritimeAgent @relation(fields: [agentId], references: [id])
+  userId      String?
+  user        User?    @relation(fields: [userId], references: [id])
+
+  // Notice Classification
+  noticeType  String   @default("navigational_warning")
+  // Types: navigational_warning, correction_notice, maritime_advisory, 
+  //       weather_warning, restricted_area, chart_correction, piracy_warning,
+  //       search_and_rescue, military_exercise, environmental
+
+  title       String
+  summary     String   @default("")
+  content     String   @default("")
+
+  // Source & Traceability
+  sourceUrl   String   @default("")
+  sourceName  String   @default("")
+  referenceId String   @default("")    // Original notice number from source
+  publishedAt DateTime?
+  fetchedAt   DateTime @default(now())
+
+  // Geographic Data (GIS)
+  latitude    Float?
+  longitude   Float?
+  geoType     String   @default("point") // point, polygon, line, area
+  geojson     String   @default("{}")    // Full GeoJSON geometry
+  
+  // Region & Classification
+  region      String   @default("")
+  subRegion   String   @default("")
+  seaArea     String   @default("")     // e.g., "South China Sea", "Bay of Bengal"
+  country     String   @default("")
+
+  // Severity & Status
+  severity    String   @default("advisory") // emergency, warning, advisory, info
+  status      String   @default("active")   // active, expired, superseded, cancelled
+  validFrom   DateTime?
+  validTo     DateTime?
+
+  // Additional Metadata
+  keywords    String   @default("[]")     // JSON array of keywords
+  confidence  Float    @default(0.5)      // AI confidence score 0-1
+  isVerified  Boolean  @default(false)    // Manual verification flag
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  auditLogs   AuditLog[]
+}
+
+model DataSource {
+  id            String    @id @default(cuid())
+  name          String                      // Display name
+  country       String    @default("")      // Country
+  region        String    @default("")      // Region/sea area
+  organization  String    @default("")      // Organization
+  sourceType    String    @default("web_search") // web_search, pdf_list, api, rss
+  baseUrl       String    @default("")      // Base URL for the source
+  crawlConfig   String    @default("{}")    // JSON: { urls[], keywords[], pdfPattern, listSelector, etc }
+  enabled       Boolean   @default(true)
+  lastCrawlAt   DateTime?
+  noticeCount   Int       @default(0)
+  // Scheduling & crawl execution fields
+  schedule      String    @default("")      // cron expression, e.g. "0 */6 * * *" = every 6 hours
+  crawlInterval String    @default("")      // fallback: simple interval like "6h", "30m", "1d"
+  timeoutMs     Int       @default(120000)  // crawl timeout in ms
+  maxItems      Int       @default(50)      // max notices per crawl
+  retryCount    Int       @default(2)       // retry on failure
+  retryDelayMs  Int       @default(30000)   // delay between retries
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+}
+
+model CrawlLog {
+  id           String    @id @default(cuid())
+  sourceId     String?                          // DataSource ID if from DB source
+  sourceName   String    @default("")           // Source display name
+  sourceType   String    @default("")           // Parser type used
+  status       String    @default("running")     // running, success, failed, timeout
+  noticeCount  Int       @default(0)            // Notices saved in this crawl
+  skippedCount Int       @default(0)            // Duplicates skipped
+  errorCount   Int       @default(0)            // Errors during crawl
+  errors       String    @default("[]")         // JSON array of error messages
+  parserUsed   String    @default("")           // Parser name (e.g. "EchartCnParser")
+  elapsedMs    Int       @default(0)            // Total time in ms
+  triggeredBy  String    @default("manual")     // manual, scheduled, api
+  startedAt    DateTime  @default(now())
+  finishedAt   DateTime?
+  createdAt    DateTime  @default(now())
+}
+
+model RawDataSource {
+  id            String    @id @default(cuid())
+  sourceUrl     String    @default("")           // Original download URL
+  sourceName    String    @default("")           // Display name
+  format        String    @default("text")        // pdf, html, text, json
+  rawContent    String    @default("")           // Raw downloaded content (text extracted)
+  parsedData    String    @default("{}")          // Parsed intermediate data (JSON)
+  normalizedData String   @default("{}")         // Schema-validated GeoJSON output (JSON)
+  status        String    @default("pending")     // pending, parsed, normalized, stored, error
+  parserType    String    @default("")           // nga_chart_cor, web_search, pdf_list, etc.
+  fileSize      Int       @default(0)             // Original file size in bytes
+  itemCount     Int       @default(0)             // Number of items extracted from this source
+  noticeCount   Int       @default(0)             // Number of MaritimeNotice records created
+  error         String    @default("")           // Error message if failed
+  pipelineRunId String?                          // Link to pipeline run
+  pipelineRun   PipelineRun? @relation(fields: [pipelineRunId], references: [id])
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+}
+
+model PipelineRun {
+  id            String    @id @default(cuid())
+  sourceName    String    @default("")
+  parserType    String    @default("")
+  status        String    @default("pending")     // pending, acquiring, storing, parsing, normalizing, saving, done, error
+  stage         String    @default("")           // Current pipeline stage name
+  progress      Int       @default(0)             // 0-100 percentage
+  rawCount      Int       @default(0)             // Raw sources acquired
+  parsedCount   Int       @default(0)             // Items parsed
+  savedCount    Int       @default(0)             // Items saved to MaritimeNotice
+  skippedCount  Int       @default(0)             // Duplicates skipped
+  errorCount    Int       @default(0)
+  errors        String    @default("[]")          // JSON array of error messages
+  config        String    @default("{}")          // Pipeline configuration (JSON)
+  elapsedMs     Int       @default(0)
+  triggeredBy   String    @default("manual")      // manual, scheduled, api
+  createdAt     DateTime  @default(now())
+  finishedAt    DateTime?
+
+  rawSources    RawDataSource[]
+}
+
+model AuditLog {
+  id          String   @id @default(cuid())
+  agentId     String?
+  noticeId    String?
+  userId      String?
+  agent       MaritimeAgent? @relation(fields: [agentId], references: [id])
+  notice      MaritimeNotice? @relation(fields: [noticeId], references: [id])
+  user        User? @relation(fields: [userId], references: [id])
+
+  action      String   // created, updated, deleted, fetched, verified, geo_extracted
+  level       String   @default("info") // info, warn, error
+  details     String   @default("{}")    // JSON with action details
+  metadata    String   @default("{}")    // Additional metadata JSON
+
+  createdAt   DateTime @default(now())
+}
+
+
