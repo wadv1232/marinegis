@@ -36,6 +36,10 @@ import {
   Zap,
   Anchor,
   ChevronLeft,
+  Layers,
+  Map,
+  EyeOff,
+  GripVertical,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -212,6 +216,57 @@ const getRoleBadgeColor = (role: string) => {
     default: return 'bg-cyan-500/10 border-cyan-500/20 text-cyan-400';
   }
 };
+
+interface MapTileLayer {
+  id: string;
+  name: string;
+  url: string;
+  layerType: string;
+  attribution: string;
+  maxZoom: number;
+  minZoom: number;
+  opacity: number;
+  isActive: boolean;
+  isDefault: boolean;
+  sortOrder: number;
+  subdomains: string;
+  previewUrl: string;
+  group: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+interface MapOverlayLayer {
+  id: string;
+  name: string;
+  providerType: string;
+  config: string;
+  category: string;
+  iconColor: string;
+  icon: string;
+  isActive: boolean;
+  isDefault: boolean;
+  sortOrder: number;
+  clusteringEnabled: boolean;
+  clusterRadius: number;
+  visibleByDefault: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+const PROVIDER_TYPE_OPTIONS = [
+  { value: 'rest_api', label: 'REST API' },
+  { value: 'static', label: '静态数据' },
+  { value: 'websocket', label: 'WebSocket' },
+  { value: 'memory', label: '内存数据' },
+];
+
+const ICON_OPTIONS = [
+  { value: 'circle', label: '圆形' },
+  { value: 'marker', label: '标记' },
+  { value: 'diamond', label: '菱形' },
+  { value: 'triangle', label: '三角形' },
+];
 
 interface AdminPanelProps {
   open?: boolean;
@@ -394,6 +449,54 @@ export function AdminPanel({ open, onOpenChange, onNoticesUpdate, embedded = fal
     source: '',
   });
 
+  // Map Layers state
+  const [mapLayersSubTab, setMapLayersSubTab] = useState<'tiles' | 'overlays'>('tiles');
+
+  // Tile layers state
+  const [tileLayers, setTileLayers] = useState<MapTileLayer[]>([]);
+  const [tileLayersLoading, setTileLayersLoading] = useState(false);
+  const [tileLayerFormOpen, setTileLayerFormOpen] = useState(false);
+  const [editingTileLayer, setEditingTileLayer] = useState<MapTileLayer | null>(null);
+  const [tileLayerFormSubmitting, setTileLayerFormSubmitting] = useState(false);
+  const [tileLayerFormErrors, setTileLayerFormErrors] = useState<Record<string, string>>({});
+  const [tileLayerDeleteTarget, setTileLayerDeleteTarget] = useState<MapTileLayer | null>(null);
+  const [tileLayerDeleting, setTileLayerDeleting] = useState(false);
+  const [tileLayerTogglingId, setTileLayerTogglingId] = useState<string | null>(null);
+  const [tileLayerFormData, setTileLayerFormData] = useState({
+    name: '',
+    url: '',
+    layerType: 'base',
+    attribution: '',
+    maxZoom: 18,
+    minZoom: 0,
+    opacity: 1,
+    group: 'default',
+    subdomains: 'abc',
+    isDefault: false,
+  });
+
+  // Overlay layers state
+  const [overlayLayers, setOverlayLayers] = useState<MapOverlayLayer[]>([]);
+  const [overlayLayersLoading, setOverlayLayersLoading] = useState(false);
+  const [overlayLayerFormOpen, setOverlayLayerFormOpen] = useState(false);
+  const [editingOverlayLayer, setEditingOverlayLayer] = useState<MapOverlayLayer | null>(null);
+  const [overlayLayerFormSubmitting, setOverlayLayerFormSubmitting] = useState(false);
+  const [overlayLayerFormErrors, setOverlayLayerFormErrors] = useState<Record<string, string>>({});
+  const [overlayLayerDeleteTarget, setOverlayLayerDeleteTarget] = useState<MapOverlayLayer | null>(null);
+  const [overlayLayerDeleting, setOverlayLayerDeleting] = useState(false);
+  const [overlayLayerTogglingId, setOverlayLayerTogglingId] = useState<string | null>(null);
+  const [overlayLayerFormData, setOverlayLayerFormData] = useState({
+    name: '',
+    providerType: 'rest_api',
+    config: '{}',
+    category: '',
+    iconColor: '#3b82f6',
+    icon: 'circle',
+    clusteringEnabled: true,
+    clusterRadius: 40,
+    visibleByDefault: true,
+  });
+
   // --- Data Fetching ----------------------------------------
   const fetchSources = useCallback(async () => {
     setSourcesLoading(true);
@@ -547,6 +650,41 @@ export function AdminPanel({ open, onOpenChange, onNoticesUpdate, embedded = fal
     }
   }, [reviewFilters]);
 
+  // --- Map Layers Fetching ------------------------------------
+  const fetchMapTileLayers = useCallback(async () => {
+    setTileLayersLoading(true);
+    try {
+      const res = await fetch('/api/admin/map-tile-layers');
+      if (res.ok) {
+        const data = await res.json();
+        setTileLayers(data.data || []);
+      }
+    } catch {
+      // Silently handle
+    } finally {
+      setTileLayersLoading(false);
+    }
+  }, []);
+
+  const fetchMapOverlayLayers = useCallback(async () => {
+    setOverlayLayersLoading(true);
+    try {
+      const res = await fetch('/api/admin/map-overlay-layers');
+      if (res.ok) {
+        const data = await res.json();
+        setOverlayLayers(data.data || []);
+      }
+    } catch {
+      // Silently handle
+    } finally {
+      setOverlayLayersLoading(false);
+    }
+  }, []);
+
+  const fetchMapLayers = useCallback(async () => {
+    await Promise.all([fetchMapTileLayers(), fetchMapOverlayLayers()]);
+  }, [fetchMapTileLayers, fetchMapOverlayLayers]);
+
   useEffect(() => {
     // In embedded mode, always fetch. In dialog mode, only when open.
     const shouldFetch = embedded ? true : open;
@@ -560,7 +698,8 @@ export function AdminPanel({ open, onOpenChange, onNoticesUpdate, embedded = fal
       fetchCrawlLogs();
     }
     else if (activeTab === 'review') fetchReviewNotices();
-  }, [embedded, open, activeTab, fetchSources, fetchGeo, fetchStats, fetchUsers, fetchCrawlLogs, fetchSchedulerStatus, fetchReviewNotices]);
+    else if (activeTab === 'maplayers') fetchMapLayers();
+  }, [embedded, open, activeTab, fetchSources, fetchGeo, fetchStats, fetchUsers, fetchCrawlLogs, fetchSchedulerStatus, fetchReviewNotices, fetchMapLayers]);
 
   // --- Source CRUD Handlers ---------------------------------
   const openAddForm = () => {
@@ -732,6 +871,252 @@ export function AdminPanel({ open, onOpenChange, onNoticesUpdate, embedded = fal
     return formatRelativeTime(dateStr);
   };
 
+  // --- Tile Layer CRUD Handlers ------------------------------
+  const openAddTileLayerForm = () => {
+    setEditingTileLayer(null);
+    setTileLayerFormData({
+      name: '',
+      url: '',
+      layerType: 'base',
+      attribution: '',
+      maxZoom: 18,
+      minZoom: 0,
+      opacity: 1,
+      group: 'default',
+      subdomains: 'abc',
+      isDefault: false,
+    });
+    setTileLayerFormErrors({});
+    setTileLayerFormOpen(true);
+  };
+
+  const openEditTileLayerForm = (layer: MapTileLayer) => {
+    setEditingTileLayer(layer);
+    setTileLayerFormData({
+      name: layer.name,
+      url: layer.url,
+      layerType: layer.layerType,
+      attribution: layer.attribution || '',
+      maxZoom: layer.maxZoom,
+      minZoom: layer.minZoom,
+      opacity: layer.opacity,
+      group: layer.group || 'default',
+      subdomains: layer.subdomains || 'abc',
+      isDefault: layer.isDefault,
+    });
+    setTileLayerFormErrors({});
+    setTileLayerFormOpen(true);
+  };
+
+  const validateTileLayerForm = () => {
+    const errors: Record<string, string> = {};
+    if (!tileLayerFormData.name.trim()) errors.name = '名称不能为空';
+    if (!tileLayerFormData.url.trim()) errors.url = 'URL不能为空';
+    setTileLayerFormErrors(errors);
+    return Object.keys(errors).length === 0;
+  };
+
+  const handleSubmitTileLayerForm = async () => {
+    if (!validateTileLayerForm() || tileLayerFormSubmitting) return;
+    setTileLayerFormSubmitting(true);
+    try {
+      const url = editingTileLayer
+        ? `/api/admin/map-tile-layers/${editingTileLayer.id}`
+        : '/api/admin/map-tile-layers';
+      const method = editingTileLayer ? 'PUT' : 'POST';
+      const res = await fetch(url, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(tileLayerFormData),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || '操作失败');
+      }
+      toast.success(editingTileLayer ? '底图图层已更新' : '底图图层已创建');
+      setTileLayerFormOpen(false);
+      await fetchMapTileLayers();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : '操作失败');
+    } finally {
+      setTileLayerFormSubmitting(false);
+    }
+  };
+
+  const handleDeleteTileLayer = async () => {
+    if (!tileLayerDeleteTarget || tileLayerDeleting) return;
+    setTileLayerDeleting(true);
+    try {
+      const res = await fetch(`/api/admin/map-tile-layers/${tileLayerDeleteTarget.id}`, { method: 'DELETE' });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || '删除失败');
+      }
+      toast.success(`底图图层 "${tileLayerDeleteTarget.name}" 已删除`);
+      setTileLayerDeleteTarget(null);
+      await fetchMapTileLayers();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : '删除失败');
+    } finally {
+      setTileLayerDeleting(false);
+    }
+  };
+
+  const handleToggleTileLayer = async (layer: MapTileLayer) => {
+    if (tileLayerTogglingId) return;
+    setTileLayerTogglingId(layer.id);
+    try {
+      const res = await fetch(`/api/admin/map-tile-layers/${layer.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ isActive: !layer.isActive }),
+      });
+      if (!res.ok) throw new Error('切换失败');
+      toast.success(layer.isActive ? '底图图层已禁用' : '底图图层已启用');
+      await fetchMapTileLayers();
+    } catch {
+      toast.error('切换状态失败');
+    } finally {
+      setTileLayerTogglingId(null);
+    }
+  };
+
+  // --- Overlay Layer CRUD Handlers ---------------------------
+  const openAddOverlayLayerForm = () => {
+    setEditingOverlayLayer(null);
+    setOverlayLayerFormData({
+      name: '',
+      providerType: 'rest_api',
+      config: '{}',
+      category: '',
+      iconColor: '#3b82f6',
+      icon: 'circle',
+      clusteringEnabled: true,
+      clusterRadius: 40,
+      visibleByDefault: true,
+    });
+    setOverlayLayerFormErrors({});
+    setOverlayLayerFormOpen(true);
+  };
+
+  const openEditOverlayLayerForm = (layer: MapOverlayLayer) => {
+    setEditingOverlayLayer(layer);
+    setOverlayLayerFormData({
+      name: layer.name,
+      providerType: layer.providerType,
+      config: layer.config || '{}',
+      category: layer.category || '',
+      iconColor: layer.iconColor || '#3b82f6',
+      icon: layer.icon || 'circle',
+      clusteringEnabled: layer.clusteringEnabled,
+      clusterRadius: layer.clusterRadius,
+      visibleByDefault: layer.visibleByDefault,
+    });
+    setOverlayLayerFormErrors({});
+    setOverlayLayerFormOpen(true);
+  };
+
+  const validateOverlayLayerForm = () => {
+    const errors: Record<string, string> = {};
+    if (!overlayLayerFormData.name.trim()) errors.name = '名称不能为空';
+    if (overlayLayerFormData.config) {
+      try {
+        JSON.parse(overlayLayerFormData.config);
+      } catch {
+        errors.config = '必须是有效的JSON格式';
+      }
+    }
+    setOverlayLayerFormErrors(errors);
+    return Object.keys(errors).length === 0;
+  };
+
+  const handleSubmitOverlayLayerForm = async () => {
+    if (!validateOverlayLayerForm() || overlayLayerFormSubmitting) return;
+    setOverlayLayerFormSubmitting(true);
+    try {
+      const url = editingOverlayLayer
+        ? `/api/admin/map-overlay-layers/${editingOverlayLayer.id}`
+        : '/api/admin/map-overlay-layers';
+      const method = editingOverlayLayer ? 'PUT' : 'POST';
+      const res = await fetch(url, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(overlayLayerFormData),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || '操作失败');
+      }
+      toast.success(editingOverlayLayer ? '叠加层已更新' : '叠加层已创建');
+      setOverlayLayerFormOpen(false);
+      await fetchMapOverlayLayers();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : '操作失败');
+    } finally {
+      setOverlayLayerFormSubmitting(false);
+    }
+  };
+
+  const handleDeleteOverlayLayer = async () => {
+    if (!overlayLayerDeleteTarget || overlayLayerDeleting) return;
+    setOverlayLayerDeleting(true);
+    try {
+      const res = await fetch(`/api/admin/map-overlay-layers/${overlayLayerDeleteTarget.id}`, { method: 'DELETE' });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || '删除失败');
+      }
+      toast.success(`叠加层 "${overlayLayerDeleteTarget.name}" 已删除`);
+      setOverlayLayerDeleteTarget(null);
+      await fetchMapOverlayLayers();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : '删除失败');
+    } finally {
+      setOverlayLayerDeleting(false);
+    }
+  };
+
+  const handleToggleOverlayLayer = async (layer: MapOverlayLayer) => {
+    if (overlayLayerTogglingId) return;
+    setOverlayLayerTogglingId(layer.id);
+    try {
+      const res = await fetch(`/api/admin/map-overlay-layers/${layer.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ isActive: !layer.isActive }),
+      });
+      if (!res.ok) throw new Error('切换失败');
+      toast.success(layer.isActive ? '叠加层已禁用' : '叠加层已启用');
+      await fetchMapOverlayLayers();
+    } catch {
+      toast.error('切换状态失败');
+    } finally {
+      setOverlayLayerTogglingId(null);
+    }
+  };
+
+  const getProviderTypeLabel = (type: string) => {
+    return PROVIDER_TYPE_OPTIONS.find((o) => o.value === type)?.label || type;
+  };
+
+  const getProviderTypeBadgeColor = (type: string) => {
+    switch (type) {
+      case 'rest_api': return 'bg-cyan-500/10 border-cyan-500/20 text-cyan-400';
+      case 'static': return 'bg-emerald-500/10 border-emerald-500/20 text-emerald-400';
+      case 'websocket': return 'bg-amber-500/10 border-amber-500/20 text-amber-400';
+      case 'memory': return 'bg-violet-500/10 border-violet-500/20 text-violet-400';
+      default: return 'bg-gray-500/10 border-gray-500/20 text-gray-400';
+    }
+  };
+
+  const getLayerTypeBadgeColor = (type: string) => {
+    switch (type) {
+      case 'base': return 'bg-blue-500/10 border-blue-500/20 text-blue-400';
+      case 'overlay': return 'bg-teal-500/10 border-teal-500/20 text-teal-400';
+      default: return 'bg-gray-500/10 border-gray-500/20 text-gray-400';
+    }
+  };
+
   // --- User Management Handlers ---------------------------
   const handleUserRoleChange = async (userId: string, newRole: string) => {
     if (userRoleChangingId) return;
@@ -839,6 +1224,7 @@ export function AdminPanel({ open, onOpenChange, onNoticesUpdate, embedded = fal
     { key: 'users', label: '用户管理', icon: Users, description: '管理用户账号和权限' },
     { key: 'crawl', label: '采集任务', icon: Timer, description: '查看和管理定时采集任务' },
     { key: 'review', label: '通告审核', icon: Eye, description: '审查和管理通告数据质量' },
+    { key: 'maplayers', label: '地图图层', icon: Layers, description: '管理地图底图和叠加层数据源' },
   ];
 
   // --- Render: Embedded (Full Page) ---
@@ -936,6 +1322,19 @@ export function AdminPanel({ open, onOpenChange, onNoticesUpdate, embedded = fal
               reviewFilters={reviewFilters} setReviewFilters={setReviewFilters}
               handleVerifyNotice={handleVerifyNotice} handleRejectNotice={handleRejectNotice}
               reviewActionId={reviewActionId}
+              mapLayersSubTab={mapLayersSubTab} setMapLayersSubTab={setMapLayersSubTab}
+              tileLayers={tileLayers} tileLayersLoading={tileLayersLoading}
+              openAddTileLayerForm={openAddTileLayerForm} openEditTileLayerForm={openEditTileLayerForm}
+              setTileLayerDeleteTarget={setTileLayerDeleteTarget}
+              handleToggleTileLayer={handleToggleTileLayer}
+              tileLayerTogglingId={tileLayerTogglingId}
+              getLayerTypeBadgeColor={getLayerTypeBadgeColor}
+              overlayLayers={overlayLayers} overlayLayersLoading={overlayLayersLoading}
+              openAddOverlayLayerForm={openAddOverlayLayerForm} openEditOverlayLayerForm={openEditOverlayLayerForm}
+              setOverlayLayerDeleteTarget={setOverlayLayerDeleteTarget}
+              handleToggleOverlayLayer={handleToggleOverlayLayer}
+              overlayLayerTogglingId={overlayLayerTogglingId}
+              getProviderTypeLabel={getProviderTypeLabel} getProviderTypeBadgeColor={getProviderTypeBadgeColor}
             />
           </div>
         </main>
@@ -1025,6 +1424,13 @@ export function AdminPanel({ open, onOpenChange, onNoticesUpdate, embedded = fal
                 >
                   <Eye className="h-4 w-4" />
                   通告审核
+                </TabsTrigger>
+                <TabsTrigger
+                  value="maplayers"
+                  className="gap-1.5 data-[state=active]:bg-gray-700 data-[state=active]:text-gray-100 text-gray-400"
+                >
+                  <Layers className="h-4 w-4" />
+                  地图图层
                 </TabsTrigger>
               </TabsList>
             </div>
@@ -2142,6 +2548,162 @@ export function AdminPanel({ open, onOpenChange, onNoticesUpdate, embedded = fal
                 </div>
               </ScrollArea>
             </TabsContent>
+
+            {/* -- Tab 7: Map Layers ------------------------ */}
+            <TabsContent value="maplayers" className="flex-1 min-h-0 px-6 pb-6 mt-3">
+              <ScrollArea className="max-h-[calc(90vh-200px)]">
+                <div className="space-y-4">
+                  {/* Sub-tabs */}
+                  <div className="flex items-center gap-3">
+                    <Button
+                      variant={mapLayersSubTab === 'tiles' ? 'default' : 'outline'}
+                      onClick={() => setMapLayersSubTab('tiles')}
+                      className={mapLayersSubTab === 'tiles'
+                        ? 'bg-gray-700 text-gray-100 hover:bg-gray-600 gap-1.5 h-8 text-xs'
+                        : 'border-gray-600/50 text-gray-400 hover:text-gray-300 hover:bg-gray-800 gap-1.5 h-8 text-xs'}
+                    >
+                      <Map className="h-3.5 w-3.5" />
+                      底图管理
+                      <Badge variant="outline" className="ml-1 text-[9px] px-1 py-0 bg-gray-800 border-gray-600 text-gray-500">{tileLayers.length}</Badge>
+                    </Button>
+                    <Button
+                      variant={mapLayersSubTab === 'overlays' ? 'default' : 'outline'}
+                      onClick={() => setMapLayersSubTab('overlays')}
+                      className={mapLayersSubTab === 'overlays'
+                        ? 'bg-gray-700 text-gray-100 hover:bg-gray-600 gap-1.5 h-8 text-xs'
+                        : 'border-gray-600/50 text-gray-400 hover:text-gray-300 hover:bg-gray-800 gap-1.5 h-8 text-xs'}
+                    >
+                      <Layers className="h-3.5 w-3.5" />
+                      叠加层数据
+                      <Badge variant="outline" className="ml-1 text-[9px] px-1 py-0 bg-gray-800 border-gray-600 text-gray-500">{overlayLayers.length}</Badge>
+                    </Button>
+                  </div>
+
+                  {/* --- Sub-Tab: Tile Layers --- */}
+                  {mapLayersSubTab === 'tiles' && (
+                    <div className="space-y-4">
+                      <div className="flex items-center justify-between">
+                        <h3 className="text-sm font-medium text-gray-200">底图瓦片图层</h3>
+                        <Button onClick={openAddTileLayerForm} className="bg-violet-600 hover:bg-violet-700 text-white gap-1.5 h-8 text-xs">
+                          <Plus className="h-3.5 w-3.5" /> 添加底图
+                        </Button>
+                      </div>
+                      <div className="border border-gray-700 rounded-lg overflow-hidden">
+                        <Table>
+                          <TableHeader>
+                            <TableRow className="border-gray-700 bg-gray-800/50 hover:bg-gray-800/50">
+                              <TableHead className="text-gray-400 font-medium">名称</TableHead>
+                              <TableHead className="text-gray-400 font-medium">类型</TableHead>
+                              <TableHead className="text-gray-400 font-medium">分组</TableHead>
+                              <TableHead className="text-gray-400 font-medium text-center">缩放范围</TableHead>
+                              <TableHead className="text-gray-400 font-medium text-center">透明度</TableHead>
+                              <TableHead className="text-gray-400 font-medium text-center">默认</TableHead>
+                              <TableHead className="text-gray-400 font-medium text-center">状态</TableHead>
+                              <TableHead className="text-gray-400 font-medium text-right">操作</TableHead>
+                            </TableRow>
+                          </TableHeader>
+                          <TableBody>
+                            {tileLayersLoading ? (
+                              <TableRow className="border-gray-700"><TableCell colSpan={8} className="h-24"><div className="flex items-center justify-center gap-3 text-gray-400"><Loader2 className="h-5 w-5 animate-spin" /><span>加载中...</span></div></TableCell></TableRow>
+                            ) : tileLayers.length === 0 ? (
+                              <TableRow className="border-gray-700"><TableCell colSpan={8} className="h-24"><div className="flex flex-col items-center justify-center gap-2 text-gray-500"><Map className="h-8 w-8 text-gray-600" /><span className="text-sm">暂无底图图层</span></div></TableCell></TableRow>
+                            ) : tileLayers.map((layer) => (
+                              <TableRow key={layer.id} className="border-gray-700/60 hover:bg-gray-800/30">
+                                <TableCell className="font-medium text-gray-200"><span className="truncate max-w-[160px] inline-block">{layer.name}</span></TableCell>
+                                <TableCell><Badge variant="outline" className={`text-[10px] px-1.5 py-0 border ${getLayerTypeBadgeColor(layer.layerType)}`}>{layer.layerType === 'base' ? '底图' : '叠加'}</Badge></TableCell>
+                                <TableCell className="text-gray-400 text-xs">{layer.group || '-'}</TableCell>
+                                <TableCell className="text-center text-gray-400 text-xs">{layer.minZoom}-{layer.maxZoom}</TableCell>
+                                <TableCell className="text-center text-gray-400 text-xs">{Math.round(layer.opacity * 100)}%</TableCell>
+                                <TableCell className="text-center">{layer.isDefault ? <Badge className="text-[10px] px-1.5 py-0 bg-amber-500/15 border-amber-500/30 text-amber-400">默认</Badge> : <span className="text-gray-600 text-xs">-</span>}</TableCell>
+                                <TableCell className="text-center">
+                                  <button onClick={() => handleToggleTileLayer(layer)} disabled={tileLayerTogglingId === layer.id} className="flex items-center gap-1.5 mx-auto">
+                                    {tileLayerTogglingId === layer.id ? <Loader2 className="h-3.5 w-3.5 animate-spin text-gray-500" /> : layer.isActive ? <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" /> : <XCircle className="h-3.5 w-3.5 text-gray-500" />}
+                                    <span className={`text-xs ${layer.isActive ? 'text-emerald-400' : 'text-gray-500'}`}>{layer.isActive ? '启用' : '禁用'}</span>
+                                  </button>
+                                </TableCell>
+                                <TableCell>
+                                  <div className="flex items-center justify-end gap-1">
+                                    <Button size="icon" variant="ghost" onClick={() => openEditTileLayerForm(layer)} className="h-7 w-7 text-gray-400 hover:text-violet-400 hover:bg-violet-500/10" title="编辑"><Pencil className="h-3.5 w-3.5" /></Button>
+                                    <Button size="icon" variant="ghost" onClick={() => setTileLayerDeleteTarget(layer)} className="h-7 w-7 text-gray-400 hover:text-red-400 hover:bg-red-500/10" title="删除"><Trash2 className="h-3.5 w-3.5" /></Button>
+                                  </div>
+                                </TableCell>
+                              </TableRow>
+                            ))}
+                          </TableBody>
+                        </Table>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* --- Sub-Tab: Overlay Layers --- */}
+                  {mapLayersSubTab === 'overlays' && (
+                    <div className="space-y-4">
+                      <div className="flex items-center justify-between">
+                        <h3 className="text-sm font-medium text-gray-200">叠加层数据源</h3>
+                        <Button onClick={openAddOverlayLayerForm} className="bg-violet-600 hover:bg-violet-700 text-white gap-1.5 h-8 text-xs">
+                          <Plus className="h-3.5 w-3.5" /> 添加叠加层
+                        </Button>
+                      </div>
+                      <div className="border border-gray-700 rounded-lg overflow-hidden">
+                        <Table>
+                          <TableHeader>
+                            <TableRow className="border-gray-700 bg-gray-800/50 hover:bg-gray-800/50">
+                              <TableHead className="text-gray-400 font-medium">名称</TableHead>
+                              <TableHead className="text-gray-400 font-medium">类型</TableHead>
+                              <TableHead className="text-gray-400 font-medium">分类</TableHead>
+                              <TableHead className="text-gray-400 font-medium text-center">图标色</TableHead>
+                              <TableHead className="text-gray-400 font-medium text-center">聚合</TableHead>
+                              <TableHead className="text-gray-400 font-medium text-center">可见</TableHead>
+                              <TableHead className="text-gray-400 font-medium text-center">状态</TableHead>
+                              <TableHead className="text-gray-400 font-medium text-right">操作</TableHead>
+                            </TableRow>
+                          </TableHeader>
+                          <TableBody>
+                            {overlayLayersLoading ? (
+                              <TableRow className="border-gray-700"><TableCell colSpan={8} className="h-24"><div className="flex items-center justify-center gap-3 text-gray-400"><Loader2 className="h-5 w-5 animate-spin" /><span>加载中...</span></div></TableCell></TableRow>
+                            ) : overlayLayers.length === 0 ? (
+                              <TableRow className="border-gray-700"><TableCell colSpan={8} className="h-24"><div className="flex flex-col items-center justify-center gap-2 text-gray-500"><Layers className="h-8 w-8 text-gray-600" /><span className="text-sm">暂无叠加层</span></div></TableCell></TableRow>
+                            ) : overlayLayers.map((layer) => (
+                              <TableRow key={layer.id} className="border-gray-700/60 hover:bg-gray-800/30">
+                                <TableCell className="font-medium text-gray-200"><span className="truncate max-w-[140px] inline-block">{layer.name}</span></TableCell>
+                                <TableCell><Badge variant="outline" className={`text-[10px] px-1.5 py-0 border ${getProviderTypeBadgeColor(layer.providerType)}`}>{getProviderTypeLabel(layer.providerType)}</Badge></TableCell>
+                                <TableCell className="text-gray-400 text-xs">{layer.category || '-'}</TableCell>
+                                <TableCell className="text-center">
+                                  <div className="flex items-center justify-center gap-1.5">
+                                    <div className="h-3.5 w-3.5 rounded-full border border-gray-600" style={{ backgroundColor: layer.iconColor || '#3b82f6' }} />
+                                    <span className="text-gray-500 text-[10px]">{layer.iconColor}</span>
+                                  </div>
+                                </TableCell>
+                                <TableCell className="text-center">
+                                  <span className={`text-xs ${layer.clusteringEnabled ? 'text-emerald-400' : 'text-gray-500'}`}>
+                                    {layer.clusteringEnabled ? `开启(r:${layer.clusterRadius})` : '关闭'}
+                                  </span>
+                                </TableCell>
+                                <TableCell className="text-center">
+                                  {layer.visibleByDefault ? <Eye className="h-3.5 w-3.5 text-emerald-400 mx-auto" /> : <EyeOff className="h-3.5 w-3.5 text-gray-500 mx-auto" />}
+                                </TableCell>
+                                <TableCell className="text-center">
+                                  <button onClick={() => handleToggleOverlayLayer(layer)} disabled={overlayLayerTogglingId === layer.id} className="flex items-center gap-1.5 mx-auto">
+                                    {overlayLayerTogglingId === layer.id ? <Loader2 className="h-3.5 w-3.5 animate-spin text-gray-500" /> : layer.isActive ? <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" /> : <XCircle className="h-3.5 w-3.5 text-gray-500" />}
+                                    <span className={`text-xs ${layer.isActive ? 'text-emerald-400' : 'text-gray-500'}`}>{layer.isActive ? '启用' : '禁用'}</span>
+                                  </button>
+                                </TableCell>
+                                <TableCell>
+                                  <div className="flex items-center justify-end gap-1">
+                                    <Button size="icon" variant="ghost" onClick={() => openEditOverlayLayerForm(layer)} className="h-7 w-7 text-gray-400 hover:text-violet-400 hover:bg-violet-500/10" title="编辑"><Pencil className="h-3.5 w-3.5" /></Button>
+                                    <Button size="icon" variant="ghost" onClick={() => setOverlayLayerDeleteTarget(layer)} className="h-7 w-7 text-gray-400 hover:text-red-400 hover:bg-red-500/10" title="删除"><Trash2 className="h-3.5 w-3.5" /></Button>
+                                  </div>
+                                </TableCell>
+                              </TableRow>
+                            ))}
+                          </TableBody>
+                        </Table>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </ScrollArea>
+            </TabsContent>
           </Tabs>
         </DialogContent>
       </Dialog>
@@ -2433,6 +2995,190 @@ export function AdminPanel({ open, onOpenChange, onNoticesUpdate, embedded = fal
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* -- Add/Edit Tile Layer Dialog --------------------- */}
+      <Dialog open={tileLayerFormOpen} onOpenChange={setTileLayerFormOpen}>
+        <DialogContent className="bg-gray-900 border-gray-700 text-gray-100 max-w-lg max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>{editingTileLayer ? '编辑底图图层' : '添加底图图层'}</DialogTitle>
+            <DialogDescription className="text-gray-500">{editingTileLayer ? '修改底图图层配置' : '创建新的底图瓦片图层'}</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="space-y-2">
+              <Label className="text-gray-300 text-sm">名称 *</Label>
+              <Input value={tileLayerFormData.name} onChange={(e) => setTileLayerFormData({ ...tileLayerFormData, name: e.target.value })} placeholder="图层名称" className="bg-gray-800 border-gray-700 text-gray-200 placeholder:text-gray-500" />
+              {tileLayerFormErrors.name && <p className="text-xs text-red-400">{tileLayerFormErrors.name}</p>}
+            </div>
+            <div className="space-y-2">
+              <Label className="text-gray-300 text-sm">瓦片URL *</Label>
+              <Input value={tileLayerFormData.url} onChange={(e) => setTileLayerFormData({ ...tileLayerFormData, url: e.target.value })} placeholder="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" className="bg-gray-800 border-gray-700 text-gray-200 placeholder:text-gray-500 font-mono text-xs" />
+              {tileLayerFormErrors.url && <p className="text-xs text-red-400">{tileLayerFormErrors.url}</p>}
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label className="text-gray-300 text-sm">图层类型</Label>
+                <Select value={tileLayerFormData.layerType} onValueChange={(v) => setTileLayerFormData({ ...tileLayerFormData, layerType: v })}>
+                  <SelectTrigger className="bg-gray-800 border-gray-700 text-gray-200 w-full"><SelectValue /></SelectTrigger>
+                  <SelectContent className="bg-gray-800 border-gray-700">
+                    <SelectItem value="base" className="text-gray-200">底图</SelectItem>
+                    <SelectItem value="overlay" className="text-gray-200">叠加</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label className="text-gray-300 text-sm">分组</Label>
+                <Input value={tileLayerFormData.group} onChange={(e) => setTileLayerFormData({ ...tileLayerFormData, group: e.target.value })} placeholder="default" className="bg-gray-800 border-gray-700 text-gray-200 placeholder:text-gray-500" />
+              </div>
+            </div>
+            <div className="space-y-2">
+              <Label className="text-gray-300 text-sm">归属信息</Label>
+              <Input value={tileLayerFormData.attribution} onChange={(e) => setTileLayerFormData({ ...tileLayerFormData, attribution: e.target.value })} placeholder="© OpenStreetMap contributors" className="bg-gray-800 border-gray-700 text-gray-200 placeholder:text-gray-500" />
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label className="text-gray-300 text-sm">最小缩放</Label>
+                <Input type="number" min={0} max={18} value={tileLayerFormData.minZoom} onChange={(e) => setTileLayerFormData({ ...tileLayerFormData, minZoom: parseInt(e.target.value) || 0 })} className="bg-gray-800 border-gray-700 text-gray-200 h-9" />
+              </div>
+              <div className="space-y-2">
+                <Label className="text-gray-300 text-sm">最大缩放</Label>
+                <Input type="number" min={0} max={22} value={tileLayerFormData.maxZoom} onChange={(e) => setTileLayerFormData({ ...tileLayerFormData, maxZoom: parseInt(e.target.value) || 18 })} className="bg-gray-800 border-gray-700 text-gray-200 h-9" />
+              </div>
+            </div>
+            <div className="space-y-2">
+              <Label className="text-gray-300 text-sm">透明度: {Math.round(tileLayerFormData.opacity * 100)}%</Label>
+              <div className="flex items-center gap-3">
+                <input type="range" min={0} max={1} step={0.05} value={tileLayerFormData.opacity} onChange={(e) => setTileLayerFormData({ ...tileLayerFormData, opacity: parseFloat(e.target.value) })} className="flex-1 accent-violet-500" />
+                <span className="text-xs text-gray-400 w-10 text-right">{Math.round(tileLayerFormData.opacity * 100)}%</span>
+              </div>
+            </div>
+            <div className="space-y-2">
+              <Label className="text-gray-300 text-sm">子域名</Label>
+              <Input value={tileLayerFormData.subdomains} onChange={(e) => setTileLayerFormData({ ...tileLayerFormData, subdomains: e.target.value })} placeholder="abc" className="bg-gray-800 border-gray-700 text-gray-200 placeholder:text-gray-500" />
+            </div>
+            <div className="flex items-center justify-between pt-2">
+              <Label className="text-gray-300 text-sm">设为默认底图</Label>
+              <Switch checked={tileLayerFormData.isDefault} onCheckedChange={(checked) => setTileLayerFormData({ ...tileLayerFormData, isDefault: checked })} />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setTileLayerFormOpen(false)} className="border-gray-600 text-gray-300 hover:bg-gray-800" disabled={tileLayerFormSubmitting}>取消</Button>
+            <Button onClick={handleSubmitTileLayerForm} disabled={tileLayerFormSubmitting} className="bg-violet-600 hover:bg-violet-700 text-white">
+              {tileLayerFormSubmitting ? <><Loader2 className="h-4 w-4 animate-spin mr-1" />保存中...</> : editingTileLayer ? '更新' : '创建'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* -- Add/Edit Overlay Layer Dialog ------------------ */}
+      <Dialog open={overlayLayerFormOpen} onOpenChange={setOverlayLayerFormOpen}>
+        <DialogContent className="bg-gray-900 border-gray-700 text-gray-100 max-w-lg max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>{editingOverlayLayer ? '编辑叠加层' : '添加叠加层'}</DialogTitle>
+            <DialogDescription className="text-gray-500">{editingOverlayLayer ? '修改叠加层数据源配置' : '创建新的叠加层数据源'}</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="space-y-2">
+              <Label className="text-gray-300 text-sm">名称 *</Label>
+              <Input value={overlayLayerFormData.name} onChange={(e) => setOverlayLayerFormData({ ...overlayLayerFormData, name: e.target.value })} placeholder="叠加层名称" className="bg-gray-800 border-gray-700 text-gray-200 placeholder:text-gray-500" />
+              {overlayLayerFormErrors.name && <p className="text-xs text-red-400">{overlayLayerFormErrors.name}</p>}
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label className="text-gray-300 text-sm">数据源类型</Label>
+                <Select value={overlayLayerFormData.providerType} onValueChange={(v) => setOverlayLayerFormData({ ...overlayLayerFormData, providerType: v })}>
+                  <SelectTrigger className="bg-gray-800 border-gray-700 text-gray-200 w-full"><SelectValue /></SelectTrigger>
+                  <SelectContent className="bg-gray-800 border-gray-700">
+                    {PROVIDER_TYPE_OPTIONS.map((opt) => <SelectItem key={opt.value} value={opt.value} className="text-gray-200">{opt.label}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label className="text-gray-300 text-sm">分类</Label>
+                <Input value={overlayLayerFormData.category} onChange={(e) => setOverlayLayerFormData({ ...overlayLayerFormData, category: e.target.value })} placeholder="分类标签" className="bg-gray-800 border-gray-700 text-gray-200 placeholder:text-gray-500" />
+              </div>
+            </div>
+            <div className="space-y-2">
+              <Label className="text-gray-300 text-sm">配置 (JSON)</Label>
+              <Textarea value={overlayLayerFormData.config} onChange={(e) => setOverlayLayerFormData({ ...overlayLayerFormData, config: e.target.value })} placeholder='{"url": "...", "refreshInterval": 60}' className="bg-gray-800 border-gray-700 text-gray-200 placeholder:text-gray-500 font-mono text-xs min-h-[100px]" />
+              {overlayLayerFormErrors.config && <p className="text-xs text-red-400">{overlayLayerFormErrors.config}</p>}
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label className="text-gray-300 text-sm">图标颜色</Label>
+                <div className="flex items-center gap-2">
+                  <input type="color" value={overlayLayerFormData.iconColor} onChange={(e) => setOverlayLayerFormData({ ...overlayLayerFormData, iconColor: e.target.value })} className="h-8 w-10 rounded border border-gray-700 cursor-pointer bg-transparent" />
+                  <Input value={overlayLayerFormData.iconColor} onChange={(e) => setOverlayLayerFormData({ ...overlayLayerFormData, iconColor: e.target.value })} className="bg-gray-800 border-gray-700 text-gray-200 flex-1 text-xs font-mono" />
+                </div>
+              </div>
+              <div className="space-y-2">
+                <Label className="text-gray-300 text-sm">图标形状</Label>
+                <Select value={overlayLayerFormData.icon} onValueChange={(v) => setOverlayLayerFormData({ ...overlayLayerFormData, icon: v })}>
+                  <SelectTrigger className="bg-gray-800 border-gray-700 text-gray-200 w-full"><SelectValue /></SelectTrigger>
+                  <SelectContent className="bg-gray-800 border-gray-700">
+                    {ICON_OPTIONS.map((opt) => <SelectItem key={opt.value} value={opt.value} className="text-gray-200">{opt.label}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <Separator className="bg-gray-700" />
+            <div className="space-y-3">
+              <Label className="text-gray-200 text-sm font-medium">聚合与显示</Label>
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label className="text-gray-300 text-xs">聚合半径</Label>
+                  <Input type="number" min={10} max={200} value={overlayLayerFormData.clusterRadius} onChange={(e) => setOverlayLayerFormData({ ...overlayLayerFormData, clusterRadius: parseInt(e.target.value) || 40 })} className="bg-gray-800 border-gray-700 text-gray-200 h-9 text-xs" />
+                </div>
+              </div>
+              <div className="flex items-center justify-between">
+                <Label className="text-gray-300 text-sm">启用聚合</Label>
+                <Switch checked={overlayLayerFormData.clusteringEnabled} onCheckedChange={(checked) => setOverlayLayerFormData({ ...overlayLayerFormData, clusteringEnabled: checked })} />
+              </div>
+              <div className="flex items-center justify-between">
+                <Label className="text-gray-300 text-sm">默认可见</Label>
+                <Switch checked={overlayLayerFormData.visibleByDefault} onCheckedChange={(checked) => setOverlayLayerFormData({ ...overlayLayerFormData, visibleByDefault: checked })} />
+              </div>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setOverlayLayerFormOpen(false)} className="border-gray-600 text-gray-300 hover:bg-gray-800" disabled={overlayLayerFormSubmitting}>取消</Button>
+            <Button onClick={handleSubmitOverlayLayerForm} disabled={overlayLayerFormSubmitting} className="bg-violet-600 hover:bg-violet-700 text-white">
+              {overlayLayerFormSubmitting ? <><Loader2 className="h-4 w-4 animate-spin mr-1" />保存中...</> : editingOverlayLayer ? '更新' : '创建'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* -- Delete Tile Layer Confirmation ------------------ */}
+      <AlertDialog open={!!tileLayerDeleteTarget} onOpenChange={(open) => !open && setTileLayerDeleteTarget(null)}>
+        <AlertDialogContent className="bg-gray-900 border-gray-700">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="text-gray-100">确认删除底图图层</AlertDialogTitle>
+            <AlertDialogDescription className="text-gray-400">确定要删除底图图层 <span className="text-gray-200 font-medium">&quot;{tileLayerDeleteTarget?.name}&quot;</span> 吗？此操作不可撤销。</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel className="border-gray-600 text-gray-300 hover:bg-gray-800" disabled={tileLayerDeleting}>取消</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDeleteTileLayer} disabled={tileLayerDeleting} className="bg-red-600 hover:bg-red-700 text-white">
+              {tileLayerDeleting ? <><Loader2 className="h-4 w-4 animate-spin mr-1" />删除中...</> : '确认删除'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* -- Delete Overlay Layer Confirmation --------------- */}
+      <AlertDialog open={!!overlayLayerDeleteTarget} onOpenChange={(open) => !open && setOverlayLayerDeleteTarget(null)}>
+        <AlertDialogContent className="bg-gray-900 border-gray-700">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="text-gray-100">确认删除叠加层</AlertDialogTitle>
+            <AlertDialogDescription className="text-gray-400">确定要删除叠加层 <span className="text-gray-200 font-medium">&quot;{overlayLayerDeleteTarget?.name}&quot;</span> 吗？此操作不可撤销。</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel className="border-gray-600 text-gray-300 hover:bg-gray-800" disabled={overlayLayerDeleting}>取消</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDeleteOverlayLayer} disabled={overlayLayerDeleting} className="bg-red-600 hover:bg-red-700 text-white">
+              {overlayLayerDeleting ? <><Loader2 className="h-4 w-4 animate-spin mr-1" />删除中...</> : '确认删除'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </>
   );
 }
@@ -2472,6 +3218,21 @@ function EmbeddedTabContent({ activeTab, ...props }: Record<string, unknown> & {
     setReviewFilters: (f: { noticeType: string; severity: string; source: string }) => void;
     handleVerifyNotice: (id: string) => void; handleRejectNotice: (id: string) => void;
     reviewActionId: string | null;
+    // Map Layers
+    mapLayersSubTab: 'tiles' | 'overlays';
+    setMapLayersSubTab: (v: 'tiles' | 'overlays') => void;
+    tileLayers: MapTileLayer[]; tileLayersLoading: boolean;
+    openAddTileLayerForm: () => void; openEditTileLayerForm: (l: MapTileLayer) => void;
+    setTileLayerDeleteTarget: (l: MapTileLayer | null) => void;
+    handleToggleTileLayer: (l: MapTileLayer) => void;
+    tileLayerTogglingId: string | null;
+    getLayerTypeBadgeColor: (t: string) => string;
+    overlayLayers: MapOverlayLayer[]; overlayLayersLoading: boolean;
+    openAddOverlayLayerForm: () => void; openEditOverlayLayerForm: (l: MapOverlayLayer) => void;
+    setOverlayLayerDeleteTarget: (l: MapOverlayLayer | null) => void;
+    handleToggleOverlayLayer: (l: MapOverlayLayer) => void;
+    overlayLayerTogglingId: string | null;
+    getProviderTypeLabel: (t: string) => string; getProviderTypeBadgeColor: (t: string) => string;
   };
 
   const contentClass = "px-6 py-5 max-w-[1400px] mx-auto w-full";
@@ -2764,6 +3525,159 @@ function EmbeddedTabContent({ activeTab, ...props }: Record<string, unknown> & {
             </div>
           </div>
         ) : <div className="text-center py-20 text-gray-500">无法加载系统状态</div>}
+      </div>
+    );
+  }
+
+  if (activeTab === 'maplayers') {
+    return (
+      <div className={contentClass}>
+        <div className="flex items-center justify-between gap-4 mb-5">
+          <h2 className="text-lg font-semibold text-gray-100">地图图层管理</h2>
+          <div className="flex items-center gap-2">
+            <Button
+              variant={p.mapLayersSubTab === 'tiles' ? 'default' : 'outline'}
+              onClick={() => p.setMapLayersSubTab('tiles')}
+              className={p.mapLayersSubTab === 'tiles'
+                ? 'bg-gray-700 text-gray-100 hover:bg-gray-600 gap-1.5 h-9 text-xs'
+                : 'border-gray-600/50 text-gray-400 hover:text-gray-300 hover:bg-gray-800 gap-1.5 h-9 text-xs'}
+            >
+              <Map className="h-3.5 w-3.5" />
+              底图管理
+              <Badge variant="outline" className="ml-1 text-[9px] px-1 py-0 bg-gray-800 border-gray-600 text-gray-500">{p.tileLayers.length}</Badge>
+            </Button>
+            <Button
+              variant={p.mapLayersSubTab === 'overlays' ? 'default' : 'outline'}
+              onClick={() => p.setMapLayersSubTab('overlays')}
+              className={p.mapLayersSubTab === 'overlays'
+                ? 'bg-gray-700 text-gray-100 hover:bg-gray-600 gap-1.5 h-9 text-xs'
+                : 'border-gray-600/50 text-gray-400 hover:text-gray-300 hover:bg-gray-800 gap-1.5 h-9 text-xs'}
+            >
+              <Layers className="h-3.5 w-3.5" />
+              叠加层数据
+              <Badge variant="outline" className="ml-1 text-[9px] px-1 py-0 bg-gray-800 border-gray-600 text-gray-500">{p.overlayLayers.length}</Badge>
+            </Button>
+          </div>
+        </div>
+
+        {/* --- Tile Layers --- */}
+        {p.mapLayersSubTab === 'tiles' && (
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-medium text-gray-300">底图瓦片图层</h3>
+              <Button onClick={p.openAddTileLayerForm} className="bg-violet-600 hover:bg-violet-700 text-white gap-1.5 h-8 text-xs"><Plus className="h-3.5 w-3.5" /> 添加底图</Button>
+            </div>
+            <div className="border border-gray-700 rounded-lg overflow-hidden">
+              <Table>
+                <TableHeader>
+                  <TableRow className="border-gray-700 bg-gray-800/50 hover:bg-gray-800/50">
+                    <TableHead className="text-gray-400 font-medium">名称</TableHead>
+                    <TableHead className="text-gray-400 font-medium">类型</TableHead>
+                    <TableHead className="text-gray-400 font-medium">分组</TableHead>
+                    <TableHead className="text-gray-400 font-medium text-center">缩放范围</TableHead>
+                    <TableHead className="text-gray-400 font-medium text-center">透明度</TableHead>
+                    <TableHead className="text-gray-400 font-medium text-center">默认</TableHead>
+                    <TableHead className="text-gray-400 font-medium text-center">状态</TableHead>
+                    <TableHead className="text-gray-400 font-medium text-right">操作</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {p.tileLayersLoading ? (
+                    <TableRow className="border-gray-700"><TableCell colSpan={8} className="h-24"><div className="flex items-center justify-center gap-3 text-gray-400"><Loader2 className="h-5 w-5 animate-spin" /><span>加载中...</span></div></TableCell></TableRow>
+                  ) : p.tileLayers.length === 0 ? (
+                    <TableRow className="border-gray-700"><TableCell colSpan={8} className="h-24"><div className="flex flex-col items-center justify-center gap-2 text-gray-500"><Map className="h-8 w-8 text-gray-600" /><span className="text-sm">暂无底图图层</span></div></TableCell></TableRow>
+                  ) : p.tileLayers.map((layer: MapTileLayer) => (
+                    <TableRow key={layer.id} className="border-gray-700/60 hover:bg-gray-800/30">
+                      <TableCell className="font-medium text-gray-200"><span className="truncate max-w-[200px] inline-block">{layer.name}</span></TableCell>
+                      <TableCell><Badge variant="outline" className={`text-[10px] px-1.5 py-0 border ${p.getLayerTypeBadgeColor(layer.layerType)}`}>{layer.layerType === 'base' ? '底图' : '叠加'}</Badge></TableCell>
+                      <TableCell className="text-gray-400 text-xs">{layer.group || '-'}</TableCell>
+                      <TableCell className="text-center text-gray-400 text-xs">{layer.minZoom}-{layer.maxZoom}</TableCell>
+                      <TableCell className="text-center text-gray-400 text-xs">{Math.round(layer.opacity * 100)}%</TableCell>
+                      <TableCell className="text-center">{layer.isDefault ? <Badge className="text-[10px] px-1.5 py-0 bg-amber-500/15 border-amber-500/30 text-amber-400">默认</Badge> : <span className="text-gray-600 text-xs">-</span>}</TableCell>
+                      <TableCell className="text-center">
+                        <button onClick={() => p.handleToggleTileLayer(layer)} disabled={p.tileLayerTogglingId === layer.id} className="flex items-center gap-1.5 mx-auto">
+                          {p.tileLayerTogglingId === layer.id ? <Loader2 className="h-3.5 w-3.5 animate-spin text-gray-500" /> : layer.isActive ? <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" /> : <XCircle className="h-3.5 w-3.5 text-gray-500" />}
+                          <span className={`text-xs ${layer.isActive ? 'text-emerald-400' : 'text-gray-500'}`}>{layer.isActive ? '启用' : '禁用'}</span>
+                        </button>
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex items-center justify-end gap-1">
+                          <Button size="icon" variant="ghost" onClick={() => p.openEditTileLayerForm(layer)} className="h-7 w-7 text-gray-400 hover:text-violet-400 hover:bg-violet-500/10" title="编辑"><Pencil className="h-3.5 w-3.5" /></Button>
+                          <Button size="icon" variant="ghost" onClick={() => p.setTileLayerDeleteTarget(layer)} className="h-7 w-7 text-gray-400 hover:text-red-400 hover:bg-red-500/10" title="删除"><Trash2 className="h-3.5 w-3.5" /></Button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          </div>
+        )}
+
+        {/* --- Overlay Layers --- */}
+        {p.mapLayersSubTab === 'overlays' && (
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-medium text-gray-300">叠加层数据源</h3>
+              <Button onClick={p.openAddOverlayLayerForm} className="bg-violet-600 hover:bg-violet-700 text-white gap-1.5 h-8 text-xs"><Plus className="h-3.5 w-3.5" /> 添加叠加层</Button>
+            </div>
+            <div className="border border-gray-700 rounded-lg overflow-hidden">
+              <Table>
+                <TableHeader>
+                  <TableRow className="border-gray-700 bg-gray-800/50 hover:bg-gray-800/50">
+                    <TableHead className="text-gray-400 font-medium">名称</TableHead>
+                    <TableHead className="text-gray-400 font-medium">类型</TableHead>
+                    <TableHead className="text-gray-400 font-medium">分类</TableHead>
+                    <TableHead className="text-gray-400 font-medium text-center">图标色</TableHead>
+                    <TableHead className="text-gray-400 font-medium text-center">聚合</TableHead>
+                    <TableHead className="text-gray-400 font-medium text-center">可见</TableHead>
+                    <TableHead className="text-gray-400 font-medium text-center">状态</TableHead>
+                    <TableHead className="text-gray-400 font-medium text-right">操作</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {p.overlayLayersLoading ? (
+                    <TableRow className="border-gray-700"><TableCell colSpan={8} className="h-24"><div className="flex items-center justify-center gap-3 text-gray-400"><Loader2 className="h-5 w-5 animate-spin" /><span>加载中...</span></div></TableCell></TableRow>
+                  ) : p.overlayLayers.length === 0 ? (
+                    <TableRow className="border-gray-700"><TableCell colSpan={8} className="h-24"><div className="flex flex-col items-center justify-center gap-2 text-gray-500"><Layers className="h-8 w-8 text-gray-600" /><span className="text-sm">暂无叠加层</span></div></TableCell></TableRow>
+                  ) : p.overlayLayers.map((layer: MapOverlayLayer) => (
+                    <TableRow key={layer.id} className="border-gray-700/60 hover:bg-gray-800/30">
+                      <TableCell className="font-medium text-gray-200"><span className="truncate max-w-[160px] inline-block">{layer.name}</span></TableCell>
+                      <TableCell><Badge variant="outline" className={`text-[10px] px-1.5 py-0 border ${p.getProviderTypeBadgeColor(layer.providerType)}`}>{p.getProviderTypeLabel(layer.providerType)}</Badge></TableCell>
+                      <TableCell className="text-gray-400 text-xs">{layer.category || '-'}</TableCell>
+                      <TableCell className="text-center">
+                        <div className="flex items-center justify-center gap-1.5">
+                          <div className="h-3.5 w-3.5 rounded-full border border-gray-600" style={{ backgroundColor: layer.iconColor || '#3b82f6' }} />
+                          <span className="text-gray-500 text-[10px]">{layer.iconColor}</span>
+                        </div>
+                      </TableCell>
+                      <TableCell className="text-center">
+                        <span className={`text-xs ${layer.clusteringEnabled ? 'text-emerald-400' : 'text-gray-500'}`}>
+                          {layer.clusteringEnabled ? `开启(r:${layer.clusterRadius})` : '关闭'}
+                        </span>
+                      </TableCell>
+                      <TableCell className="text-center">
+                        {layer.visibleByDefault ? <Eye className="h-3.5 w-3.5 text-emerald-400 mx-auto" /> : <EyeOff className="h-3.5 w-3.5 text-gray-500 mx-auto" />}
+                      </TableCell>
+                      <TableCell className="text-center">
+                        <button onClick={() => p.handleToggleOverlayLayer(layer)} disabled={p.overlayLayerTogglingId === layer.id} className="flex items-center gap-1.5 mx-auto">
+                          {p.overlayLayerTogglingId === layer.id ? <Loader2 className="h-3.5 w-3.5 animate-spin text-gray-500" /> : layer.isActive ? <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" /> : <XCircle className="h-3.5 w-3.5 text-gray-500" />}
+                          <span className={`text-xs ${layer.isActive ? 'text-emerald-400' : 'text-gray-500'}`}>{layer.isActive ? '启用' : '禁用'}</span>
+                        </button>
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex items-center justify-end gap-1">
+                          <Button size="icon" variant="ghost" onClick={() => p.openEditOverlayLayerForm(layer)} className="h-7 w-7 text-gray-400 hover:text-violet-400 hover:bg-violet-500/10" title="编辑"><Pencil className="h-3.5 w-3.5" /></Button>
+                          <Button size="icon" variant="ghost" onClick={() => p.setOverlayLayerDeleteTarget(layer)} className="h-7 w-7 text-gray-400 hover:text-red-400 hover:bg-red-500/10" title="删除"><Trash2 className="h-3.5 w-3.5" /></Button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          </div>
+        )}
       </div>
     );
   }

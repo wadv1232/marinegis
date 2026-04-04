@@ -11,128 +11,12 @@ import { NoticeListPanel } from '@/components/maritime/NoticeListPanel';
 import { NoticeDetailPanel } from '@/components/maritime/NoticeDetailPanel';
 import { MaritimeNotice } from '@/components/maritime/types';
 import type { MapControls } from '@/components/maritime/MaritimeMap';
-import {
-  RestApiLayerProvider,
-  LayerProviderRegistry,
-} from '@marinegis/geo-map';
-import { useLayerProviders } from '@marinegis/geo-map';
-import type {
-  MapItem,
-  MapLayerConfig,
-  LayerQuery,
-  LayerQueryResult,
-} from '@marinegis/geo-map';
 
 // Dynamic import for MaritimeMap to avoid SSR issues with Leaflet
 const MaritimeMap = dynamic(
   () => import('@/components/maritime/MaritimeMap').then((mod) => mod.MaritimeMap),
   { ssr: false, loading: () => <MapLoadingSkeleton /> },
 );
-
-// ---------------------------------------------------------------------------
-// Overlay REST API provider (handles nested { success, data } response)
-// ---------------------------------------------------------------------------
-
-interface OverlayApiLayerConfig {
-  id: string;
-  name: string;
-  providerType: string;
-  category: string;
-  iconColor: string;
-  icon: string;
-  clusteringEnabled: boolean;
-  clusterRadius: number;
-  visibleByDefault: boolean;
-}
-
-class MaritimeOverlayProvider extends RestApiLayerProvider {
-  constructor(config: {
-    id: string;
-    name: string;
-    category?: string;
-    baseUrl: string;
-  }) {
-    super(config);
-  }
-
-  async query(filter?: LayerQuery): Promise<LayerQueryResult<MapItem>> {
-    const params = new URLSearchParams();
-
-    if (filter?.bounds) {
-      const { south, west, north, east } = filter.bounds;
-      params.set('bounds', `${south},${west},${north},${east}`);
-    }
-    if (filter?.search) params.set('search', filter.search);
-    if (filter?.page) params.set('page', String(filter.page));
-    if (filter?.pageSize) params.set('pageSize', String(filter.pageSize));
-
-    const qs = params.toString();
-    const url = `${this.id}${qs ? `?${qs}` : ''}`;
-
-    try {
-      const response = await fetch(url, {
-        headers: { 'Content-Type': 'application/json' },
-      });
-      if (!response.ok) {
-        return { items: [], total: 0, page: 1, pageSize: 50 };
-      }
-
-      const json = await response.json();
-      // Unwrap the nested `data` field from the API response
-      const body = json.data || json;
-      const rawItems: Array<Record<string, unknown>> = body.items || [];
-
-      // Filter out items with null coordinates and transform to MapItem
-      const items: MapItem[] = rawItems
-        .filter(
-          (item) =>
-            item.latitude != null &&
-            item.longitude != null &&
-            typeof item.latitude === 'number' &&
-            typeof item.longitude === 'number',
-        )
-        .map((item) => {
-          const properties = (item.properties || {}) as Record<string, unknown>;
-          return {
-            id: item.id as string,
-            title: (item.title as string) || '',
-            latitude: item.latitude as number,
-            longitude: item.longitude as number,
-            category: (item.type as string) || 'overlay',
-            priority: properties.severity as string | undefined,
-            summary: item.summary as string | undefined,
-            sourceName: properties.sourceName as string | undefined,
-            country: properties.country as string | undefined,
-            seaArea: properties.seaArea as string | undefined,
-            publishedAt: properties.publishedAt as string | undefined,
-          };
-        });
-
-      return {
-        items,
-        total: (body.total as number) ?? items.length,
-        page: (body.page as number) ?? filter?.page ?? 1,
-        pageSize: (body.pageSize as number) ?? filter?.pageSize ?? 50,
-      };
-    } catch {
-      return { items: [], total: 0, page: 1, pageSize: 50 };
-    }
-  }
-
-  // Minimal CRUD implementations for overlay providers
-  async getById(_id: string): Promise<MapItem | null> {
-    return null;
-  }
-  async create(_item: Omit<MapItem, 'id'>): Promise<MapItem> {
-    throw new Error('Create not supported for overlay providers');
-  }
-  async update(_id: string, _data: Partial<MapItem>): Promise<MapItem | null> {
-    return null;
-  }
-  async delete(_id: string): Promise<boolean> {
-    return false;
-  }
-}
 
 // ---------------------------------------------------------------------------
 // Loading skeleton
@@ -191,9 +75,10 @@ export default function Home() {
   const [activeBaseLayerIndex, setActiveBaseLayerIndex] = useState(0);
   const [mapConfigLoaded, setMapConfigLoaded] = useState(false);
 
-  // ── Overlay Provider State ──────────────────────────────────
-  const overlayRegistryRef = useRef<LayerProviderRegistry>(new LayerProviderRegistry());
-  const [overlayProvidersRegistered, setOverlayProvidersRegistered] = useState(false);
+  // ── Overlay provider info (managed by MaritimeMap) ──────────────
+  const [overlayProviderInfo, setOverlayProviderInfo] = useState<
+    { id: string; name: string; category: string; iconColor: string; icon: string; visible: boolean; loading: boolean; itemCount: number }[]
+  >([]);
 
   // ── Data Fetching ───────────────────────────────────────────
   const fetchNotices = useCallback(async () => {
@@ -227,24 +112,6 @@ export default function Home() {
             setActiveBaseLayerIndex(defaultIdx);
           }
 
-          // Register overlay providers from config
-          const providers: OverlayApiLayerConfig[] = res.data.overlayProviders || [];
-          const registry = overlayRegistryRef.current;
-
-          for (const provConfig of providers) {
-            if (provConfig.providerType === 'rest_api') {
-              const provider = new MaritimeOverlayProvider({
-                id: `/api/map/overlay/${provConfig.id}`,
-                name: provConfig.name,
-                category: provConfig.category,
-                baseUrl: `/api/map/overlay/${provConfig.id}`,
-              });
-              provider.isActive = provConfig.visibleByDefault;
-              registry.register(provider);
-            }
-          }
-
-          setOverlayProvidersRegistered(true);
           setMapConfigLoaded(true);
         }
       })
@@ -258,12 +125,6 @@ export default function Home() {
   useEffect(() => {
     fetchNotices();
   }, [fetchNotices, refreshKey]);
-
-  // ── Overlay Data via useLayerProviders ──────────────────────
-  const { items: overlayItems } = useLayerProviders(
-    overlayRegistryRef.current,
-    undefined, // no filter — fetch all
-  );
 
   // ── Search Filtered Notices (for panels) ──────────────────
   const searchFilteredNotices = useMemo(() => {
@@ -324,27 +185,6 @@ export default function Home() {
       publishedAt: n.publishedAt || undefined,
     }));
   }, [searchFilteredNotices, visibleLayers]);
-
-  // ── Merge overlay items with main map items ─────────────────
-  const mergedMapNotices = useMemo(() => {
-    if (overlayItems.length === 0) return mapNotices;
-
-    // Convert overlay MapItems to the MaritimeMap format
-    const overlayConverted = overlayItems.map((item) => ({
-      id: `overlay-${item.id}`,
-      title: item.title,
-      noticeType: (item.category as string) || 'overlay',
-      severity: (item.priority as 'emergency' | 'warning' | 'advisory' | 'info') || 'info',
-      latitude: item.latitude,
-      longitude: item.longitude,
-      sourceName: (item.sourceName as string) || 'Overlay',
-      country: (item.country as string) || undefined,
-      seaArea: (item.seaArea as string) || undefined,
-      publishedAt: (item.publishedAt as string) || undefined,
-    }));
-
-    return [...mapNotices, ...overlayConverted];
-  }, [mapNotices, overlayItems]);
 
   // ── Stats ───────────────────────────────────────────────────
   const stats = useMemo(() => {
@@ -453,11 +293,12 @@ export default function Home() {
         {/* ── Map Area ────────────────────────────────────── */}
         <div className="flex-1 relative min-w-0 h-full">
           <MaritimeMap
-            notices={mergedMapNotices}
+            notices={mapNotices}
             selectedNoticeId={selectedNoticeId}
             onSelectNotice={handleSelectNotice}
             onMapControls={handleMapControls}
             activeLayerIndex={activeBaseLayerIndex}
+            onOverlayProvidersLoaded={setOverlayProviderInfo}
           />
 
           {/* ── Layer Panel Toggle (floating, left edge) ──── */}
