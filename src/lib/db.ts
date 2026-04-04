@@ -1,11 +1,11 @@
-// Force cache bust after prisma generate — v2
+// Force cache bust after prisma generate — v5
 import { PrismaClient } from '@prisma/client'
 
 const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClient | undefined
 }
 
-// Prisma client singleton — re-generate with `npx prisma generate` after schema changes
+// Prisma client singleton
 export const db =
   globalForPrisma.prisma ??
   new PrismaClient({

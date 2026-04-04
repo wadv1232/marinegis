@@ -1,0 +1,92 @@
+[
+  {
+    "url": "https://msi.nga.mil/api/swagger-ui.html",
+    "name": "Swagger UI - Maritime Safety Information",
+    "snippet": "The US Notice to Mariners corrects NGA and NOS charts using information collected from many sources. Filter results by Notice Number or Notice Number Range.",
+    "host_name": "msi.nga.mil",
+    "rank": 0,
+    "date": "",
+    "favicon": ""
+  },
+  {
+    "url": "https://msi.nga.mil/api/publications/download?type=view&key=16694640/SFH00000/DailyMemXII.txt",
+    "name": "Navigational Warnings - Maritime Safety Information",
+    "snippet": "THE COMPLETE TEXT OF ALL IN-FORCE NAVAREA XII BROADCAST WARNINGS ARE AVAILABLE ON THE NGA MARITIME SAFETY INFORMATION WEBSITE AT: MSI.NGA.MIL/NAVWARNINGS. Missing: NM | Show results with: NM",
+    "host_name": "msi.nga.mil",
+    "rank": 1,
+    "date": "",
+    "favicon": ""
+  },
+  {
+    "url": "https://msi.nga.mil/api/publications/download?key=16920958/SFH00000/wwtts_20130704100000.txt",
+    "name": "msi . nga . mil / api - Maritime Safety Information",
+    "snippet": "... Advisories 4. (U) Details: Monthly Incidents by Region 5. (U) Appendix ... nm northwest of Birim Island. . 3. (U) IRAN: On 17 June, an underway vessel ...",
+    "host_name": "msi.nga.mil",
+    "rank": 2,
+    "date": "",
+    "favicon": ""
+  },
+  {
+    "url": "https://msi.nga.mil/api/publications/download?key=16694429/SFH00000/UNTM/201947/NtM_47-2019.pdf&type=view",
+    "name": "[PDF] III-1.1 SECTION III NM WW/YY - Maritime Safety Information",
+    "snippet": "Reports which present an immediate hazard to navigation should be sent to the nearest NAVAREA Coordinator via coast radio stations. In general, these hazards ...",
+    "host_name": "msi.nga.mil",
+    "rank": 3,
+    "date": "",
+    "favicon": ""
+  },
+  {
+    "url": "https://msi.nga.mil/api/publications/download?key=16694640/SFH00000/NAVWARN.kmz",
+    "name": "[KML] Map",
+    "snippet": "TWO NM BERTH REQUESTED. PTLABEL. STATUS. kml_id, ID_00252. kml_Point ... REPORTS TO MRCC NATAL EMAIL: MRCCNATAL@MARINHA.MIL.BR.//. PTLABEL. STATUS ...",
+    "host_name": "msi.nga.mil",
+    "rank": 4,
+    "date": "",
+    "favicon": ""
+  },
+  {
+    "url": "https://www.postman.com/api-evangelist/national-geospatial-intelligence-agency-nga/documentation/ak1v6h5/maritime-safety-information-rest-api",
+    "name": "Maritime Safety Information REST API | Documentation - Postman",
+    "snippet": "Get started with Maritime Safety Information REST API documentation from National Geospatial-Intelligence Agency (NGA) exclusively on the Postman API ... Missing: NM | Show results with: NM",
+    "host_name": "www.postman.com",
+    "rank": 5,
+    "date": "",
+    "favicon": ""
+  },
+  {
+    "url": "https://msi.nga.mil/api/publications/download?key=16694429/SFH00000/UNTM/202001/Special_Notice.pdf&type=view",
+    "name": "[PDF] SECTION I NM 1/20 I-1.1 INDEX TO SPECIAL NOTICE TO",
+    "snippet": "If an iceberg or radar target is detected and reported outside the published NAIS Iceberg Limit, a Navigational Warning. (NAVWARN) will be sent by the Canadian ...",
+    "host_name": "msi.nga.mil",
+    "rank": 6,
+    "date": "",
+    "favicon": ""
+  },
+  {
+    "url": "https://msi.nga.mil/api/publications/download?key=16694429/SFH00000/UNTM/202014/NtM_14-2020.pdf&type=view",
+    "name": "[PDF] No. 14 - Maritime Safety Information",
+    "snippet": "The Notice to Mariners contains corrective information affecting nautical charts, the NGA/DLIS Catalog of Maps Charts and Related Products, ...",
+    "host_name": "msi.nga.mil",
+    "rank": 7,
+    "date": "",
+    "favicon": ""
+  },
+  {
+    "url": "https://msi.nga.mil/Publications//RNA",
+    "name": "Maritime Safety Information",
+    "snippet": "You need to enable JavaScript to run this app.",
+    "host_name": "msi.nga.mil",
+    "rank": 8,
+    "date": "",
+    "favicon": ""
+  },
+  {
+    "url": "https://msi.nga.mil/api/publications/download?key=16694429/SFH00000/UNTM/200310/Marine_Info.pdf&type=view",
+    "name": "[PDF] III-2.1 SECTION III NM 10/03 MARINE INFORMATION ARCTIC",
+    "snippet": "All maritime hazards and warnings reported to NIMA in the international waters of the Arctic Ocean and adjacent seas will be posted to this query page.",
+    "host_name": "msi.nga.mil",
+    "rank": 9,
+    "date": "",
+    "favicon": ""
+  }
+]

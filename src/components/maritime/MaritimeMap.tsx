@@ -8,7 +8,7 @@
 // GeoMap component from the @marinegis/geo-map module.
 // =============================================================================
 
-import { useState, useCallback, useMemo } from 'react';
+import { useState, useCallback, useMemo, useEffect } from 'react';
 
 import dynamic from 'next/dynamic';
 import {
@@ -19,6 +19,7 @@ import type {
   GeoMapControls,
   MapItem,
   LegendItem,
+  MapLayerConfig,
 } from '@marinegis/geo-map';
 
 // GeoMap requires browser APIs (leaflet) — load dynamically on client only
@@ -54,6 +55,10 @@ export interface MaritimeMapProps {
   onMapControls?: (controls: MapControls) => void;
   highlightNoticeIds?: Set<string>;
   className?: string;
+  /** Override tile layers (skips internal API fetch) */
+  tileLayers?: MapLayerConfig[];
+  /** Index of the active base layer (0-based, only counts non-overlay layers) */
+  activeLayerIndex?: number;
 }
 
 // ---------------------------------------------------------------------------
@@ -84,6 +89,38 @@ const SEVERITY_PRIORITY_CONFIG: Record<string, { color: string; label: string; r
 
 /** Maritime tile layers: ESRI Ocean base + OpenSeaMap seamark overlay */
 const MARITIME_TILE_LAYERS = [ESRI_OCEAN_TILE_LAYER, OPENSEA_MAP_TILE_LAYER];
+
+// ---------------------------------------------------------------------------
+// API config → MapLayerConfig conversion
+// ---------------------------------------------------------------------------
+
+interface ApiLayerConfig {
+  id: string;
+  name: string;
+  layerType: string;
+  url: string;
+  attribution: string;
+  maxZoom: number;
+  minZoom: number;
+  opacity: number;
+  isDefault: boolean;
+  subdomains: string;
+  previewUrl: string;
+  group: string;
+}
+
+function apiLayerToMapLayer(l: ApiLayerConfig): MapLayerConfig {
+  return {
+    url: l.url,
+    attribution: l.attribution || undefined,
+    name: l.name,
+    maxZoom: l.maxZoom ?? 18,
+    minZoom: l.minZoom ?? 0,
+    opacity: l.opacity ?? 1,
+    isOverlay: l.layerType === 'overlay',
+    visible: l.layerType === 'overlay' ? true : l.isDefault,
+  };
+}
 
 // ---------------------------------------------------------------------------
 // Maritime popup CSS (dark theme with cyan/teal accents)
@@ -233,11 +270,34 @@ export function MaritimeMap({
   onMapControls,
   highlightNoticeIds,
   className,
+  tileLayers: propsTileLayers,
+  activeLayerIndex,
 }: MaritimeMapProps) {
   // Severity filter state (managed here, passed to GeoMap as visiblePriorities)
   const [visibleSeverities, setVisibleSeverities] = useState<Set<string>>(
     () => new Set(['emergency', 'warning', 'advisory', 'info']),
   );
+
+  // Fetch tile layer config from API on mount
+  const [loadedTileLayers, setLoadedTileLayers] = useState<MapLayerConfig[] | null>(null);
+
+  useEffect(() => {
+    fetch('/api/map/config')
+      .then((r) => r.json())
+      .then((res) => {
+        if (res.success && res.data) {
+          const base = (res.data.baseLayers || []).map(apiLayerToMapLayer);
+          const overlay = (res.data.overlayLayers || []).map(apiLayerToMapLayer);
+          setLoadedTileLayers([...base, ...overlay]);
+        }
+      })
+      .catch(() => {
+        // Fall back to presets — setLoadedTileLayers stays null
+      });
+  }, []);
+
+  // Priority: props > API config > preset fallback
+  const effectiveTileLayers = propsTileLayers ?? loadedTileLayers ?? MARITIME_TILE_LAYERS;
 
   const handleTogglePriority = useCallback((severity: string) => {
     setVisibleSeverities((prev) => {
@@ -290,7 +350,8 @@ export function MaritimeMap({
       highlightItemIds={highlightNoticeIds}
       visiblePriorities={visibleSeverities}
       onTogglePriority={handleTogglePriority}
-      tileLayers={MARITIME_TILE_LAYERS}
+      tileLayers={effectiveTileLayers}
+      activeLayerIndex={activeLayerIndex}
       priorityConfig={SEVERITY_PRIORITY_CONFIG}
       popupTemplate={maritimePopupTemplate}
       popupStyleId={MARITIME_POPUP_STYLE_ID}

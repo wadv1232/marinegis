@@ -1,0 +1,92 @@
+[
+  {
+    "url": "https://marinenavigation.noaa.gov/navigation-warnings.html",
+    "name": "Marine Navigation Warnings - NOAA",
+    "snippet": "Marine Navigational Warnings are issued by the US National Geospatial-Intelligence Agency (NGA) to provide information about persons in distress. Missing: RSS feed MSI",
+    "host_name": "marinenavigation.noaa.gov",
+    "rank": 0,
+    "date": "",
+    "favicon": ""
+  },
+  {
+    "url": "https://hydrobharat.gov.in/navarea-warnings",
+    "name": "Navarea Warnings - NHO - National Hydrographic Office",
+    "snippet": "Latest Navarea Warnings – Stay updated with the most recent navigational warnings. Latest Navtex Warnings – Access current Navtex messages for safe navigation. Missing: RSS feed NGA MSI format",
+    "host_name": "hydrobharat.gov.in",
+    "rank": 1,
+    "date": "",
+    "favicon": ""
+  },
+  {
+    "url": "https://legacy.iho.int/mtg_docs/rhc/NIOHC/NIOHC7/NIOHC7_17_NAVAREA_VIII_Report_by_India_as_for_6th_NIOHC.pdf",
+    "name": "[PDF] NAVIGATIONAL WARNINGS/MSI/GMDSS IN NAVAREA VIII - IHO",
+    "snippet": "Format for reporting of new navigational dangers for issuance of. NAVAREA warnings. Page 19. INFORMATION INANNUAL EDITION. 1. List of Permanent corrections to ... Missing: RSS feed NGA",
+    "host_name": "legacy.iho.int",
+    "rank": 2,
+    "date": "",
+    "favicon": ""
+  },
+  {
+    "url": "https://www.iho-machc.org/msi.html",
+    "name": "Maritime Safety Information (MSI)",
+    "snippet": "As a NAVAREA Coordinator, the US and Brazil have the responsibility for promulgating Maritime Safety Information (MSI) in the form of navigational warnings. Missing: RSS feed",
+    "host_name": "www.iho-machc.org",
+    "rank": 3,
+    "date": "",
+    "favicon": ""
+  },
+  {
+    "url": "https://msi.nga.mil/api/publications/download?type=view&key=16694640/SFH00000/DailyMemXII.txt",
+    "name": "Navigational Warnings - Maritime Safety Information",
+    "snippet": "THE COMPLETE TEXT OF ALL IN-FORCE NAVAREA XII BROADCAST WARNINGS ARE AVAILABLE ON THE NGA MARITIME SAFETY INFORMATION WEBSITE AT: MSI.NGA.MIL/NAVWARNINGS. Missing: NOAA RSS feed format\nTHE COMPLETE TEXT OF ALL IN-FORCE NAVAREA XII BROADCAST WARNINGS ARE AVAILABLE ON THE NGA MARITIME SAFETY INFORMATION WEBSITE AT: MSI.NGA.MIL/NAVWARNINGS. Missing: RSS feed",
+    "host_name": "msi.nga.mil",
+    "rank": 4,
+    "date": "",
+    "favicon": ""
+  },
+  {
+    "url": "https://navcen.uscg.gov/sites/default/files/pdf/lightLists/LightList_V3_2023.pdf",
+    "name": "[PDF] LIGHT LIST - USCG Navigation Center",
+    "snippet": "This Light List contains a list of lights, sound signals, buoys, daybeacons, and other aids to navigation. IMPORTANT. THIS LIGHT LIST SHOULD BE CORRECTED. EACH ...",
+    "host_name": "navcen.uscg.gov",
+    "rank": 5,
+    "date": "",
+    "favicon": ""
+  },
+  {
+    "url": "https://grokipedia.com/page/local_notice_to_mariners",
+    "name": "Local notice to mariners — Grokipedia",
+    "snippet": "These notices serve to enhance maritime safety by providing timely updates on local navigational conditions, such as temporary obstructions, construction ...",
+    "host_name": "grokipedia.com",
+    "rank": 6,
+    "date": "",
+    "favicon": ""
+  },
+  {
+    "url": "https://docs.iho.int/mtg_docs/com_wg/WEND/WENDWG2/WEND-WG2-06%20IRCC%20report%20to%2018th%20IHC.pdf",
+    "name": "XVIII INTERNATIONAL HYDROGRAPHIC CONFERENCE MONACO",
+    "snippet": "Promulgation of Radio Navigational Warnings within NAVAREA IX area, MSI in NAVAREA IX and the implementation of GMDSS. j. Capacity Building matters. k ...",
+    "host_name": "docs.iho.int",
+    "rank": 7,
+    "date": "",
+    "favicon": ""
+  },
+  {
+    "url": "https://ominous-valve.com/acronyms.txt",
+    "name": "Radio Acronyms - Ominous Valve",
+    "snippet": "... Navigation Aerienne en Afrique et a Madagascar ASF Advanced Systems Format (Microsoft media player) ASG (1)Aeronautical Standards Groups ASG (2)Area support ...",
+    "host_name": "ominous-valve.com",
+    "rank": 8,
+    "date": "",
+    "favicon": ""
+  },
+  {
+    "url": "https://nha.gov.ng/navarea-ii-warnings",
+    "name": "NAVAREA II Warnings - National Hydrographic Agency",
+    "snippet": "The NAVAREA II warnings provided on this website are meant to serve as a supplementary resource for mariners. Missing: NOAA RSS feed NGA",
+    "host_name": "nha.gov.ng",
+    "rank": 9,
+    "date": "",
+    "favicon": ""
+  }
+]

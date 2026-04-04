@@ -1,0 +1,92 @@
+[
+  {
+    "url": "https://graphical.weather.gov/xml",
+    "name": "National Digital Forecast Database XML Web Service - NOAA's",
+    "snippet": "This version of the NDFD XML Web Service allows the choice of two different XML formats for encoding geospatial data. ... Warnings, and Advisories are available ... Missing: navigation NM",
+    "host_name": "graphical.weather.gov",
+    "rank": 0,
+    "date": "",
+    "favicon": ""
+  },
+  {
+    "url": "https://charts.noaa.gov/ENCs/US5ME33M_19115.xml",
+    "name": "[XML] https://charts.noaa.gov/ENCs/US5ME33M_19115.xml",
+    "snippet": "... marine environment. This data includes coastal topography, bathymetry, landmarks, geographic place names and marine boundaries.For each ENC there is ... Missing: format API NM",
+    "host_name": "charts.noaa.gov",
+    "rank": 1,
+    "date": "",
+    "favicon": ""
+  },
+  {
+    "url": "https://www.sealagom.com/api/docs",
+    "name": "API Documentation - Maritime Navigation Warnings - SeaLagom",
+    "snippet": "Comprehensive API for maritime navigation warnings including NAVAREA and Coastal warnings with coordinates, keywords, and advanced filtering capabilities.",
+    "host_name": "www.sealagom.com",
+    "rank": 2,
+    "date": "",
+    "favicon": ""
+  },
+  {
+    "url": "https://www.noaa.gov/nodd/datasets",
+    "name": "List of NOAA Open Data Dissemination Program Datasets",
+    "snippet": "There are hundreds of NOAA datasets on the Cloud Service Providers (CSPs) platforms; the list below is updated on a quarterly basis.",
+    "host_name": "www.noaa.gov",
+    "rank": 3,
+    "date": "",
+    "favicon": ""
+  },
+  {
+    "url": "https://distribution.charts.noaa.gov/navigation-updates",
+    "name": "NOAA Navigation Updates",
+    "snippet": "NOAA Navigation Updates. Home. Search Content. Home | Legend | Contact Us | Privacy Policy | Disclaimer | Information Quality | Freedom of Information Act | ...",
+    "host_name": "distribution.charts.noaa.gov",
+    "rank": 4,
+    "date": "",
+    "favicon": ""
+  },
+  {
+    "url": "https://iho.int/navigation-warnings-on-the-web",
+    "name": "Navigation Warnings on the Web - IHO",
+    "snippet": "The following map shows the limits of the 21 Operational NAVAREAs. NAVAREA Implementation Status and links to NAVAREA Coordinators' website.",
+    "host_name": "iho.int",
+    "rank": 5,
+    "date": "",
+    "favicon": ""
+  },
+  {
+    "url": "https://www.ncei.noaa.gov/products/weather-climate-toolkit",
+    "name": "NOAA's Weather and Climate Toolkit",
+    "snippet": "NOAA's Weather and Climate Toolkit (WCT) is mapping and data conversion software. WCT is a free platform with source code that allows the visualization and ...",
+    "host_name": "www.ncei.noaa.gov",
+    "rank": 6,
+    "date": "",
+    "favicon": ""
+  },
+  {
+    "url": "https://weather-gov.github.io/api/general-faqs",
+    "name": "api.weather.gov: General FAQs - GitHub Pages",
+    "snippet": "It offers public access to a wide range of essential weather data, in a way that modern web developers expect: a REST-style, JSON-based web service. Missing: navigation NM",
+    "host_name": "weather-gov.github.io",
+    "rank": 7,
+    "date": "",
+    "favicon": ""
+  },
+  {
+    "url": "https://msi.nga.mil/api/publications/download?key=16694429/SFH00000/UNTM/202001/Special_Notice.pdf&type=view",
+    "name": "[PDF] SECTION I NM 1/20 I-1.1 INDEX TO SPECIAL NOTICE TO",
+    "snippet": "Warning On Use Of Floating Aids To Navigation and on Aids to Navigation in General and Fixing a Navigational. Position. The aids to navigation depicted on ...",
+    "host_name": "msi.nga.mil",
+    "rank": 8,
+    "date": "",
+    "favicon": ""
+  },
+  {
+    "url": "https://www.weather.gov/documentation/services-web-api",
+    "name": "API Web Service - National Weather Service",
+    "snippet": "The National Weather Service (NWS) API allows developers access to critical forecasts, alerts, and observations, along with other weather data. Missing: navigation NM",
+    "host_name": "www.weather.gov",
+    "rank": 9,
+    "date": "",
+    "favicon": ""
+  }
+]

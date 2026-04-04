@@ -31,6 +31,22 @@ export {
 
 // --- Hooks ---
 export { useMapResize } from './hooks/useMapResize';
+export { useLayerProviders } from './hooks/useLayerProviders';
+export type { UseLayerProvidersResult } from './hooks/useLayerProviders';
+
+// --- Providers (LayerProvider abstraction) ---
+export {
+  StaticLayerProvider,
+  RestApiLayerProvider,
+  LayerProviderRegistry,
+} from './providers';
+export type {
+  LayerProvider,
+  LayerQuery,
+  LayerQueryResult,
+  RestApiProviderConfig,
+  StaticLayerProviderConfig,
+} from './providers';
 
 // --- Utilities ---
 export { clusterItems, buildPriorityRank } from './utils/clustering';

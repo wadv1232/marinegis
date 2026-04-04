@@ -200,4 +200,59 @@ model AuditLog {
   createdAt   DateTime @default(now())
 }
 
+model MapTileLayer {
+  id          String   @id @default(cuid())
+  name        String                       // Display name
+  layerType   String   @default("base")    // "base" or "overlay"
+  url         String                       // Tile URL template
+  attribution String   @default("")        // HTML attribution
+  maxZoom     Int      @default(18)        // Max zoom level
+  minZoom     Int      @default(0)         // Min zoom level
+  opacity     Float    @default(1)         // Layer opacity 0-1
+  isActive    Boolean  @default(true)      // Whether this layer is enabled
+  isDefault   Boolean  @default(false)     // Whether this is the default base layer
+  sortOrder   Int      @default(0)         // Display order (lower = first)
+
+  // Optional: subdomains for tile URL {s}
+  subdomains  String   @default("abc")     // e.g. "abc" for OSM
+
+  // Optional preview thumbnail
+  previewUrl  String   @default("")        // Screenshot or preview image URL
+
+  // Optional group for organizing layers
+  group       String   @default("default") // Group name for admin UI
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model MapOverlayLayer {
+  id          String   @id @default(cuid())
+  name        String                       // Display name
+  providerType String  @default("rest_api") // "rest_api", "websocket", "static", "memory"
+
+  // Provider configuration (JSON)
+  config      String   @default("{}")     // { baseUrl, headers, transformFn, ... }
+
+  // Display configuration
+  category    String   @default("")        // Legend category
+  iconColor   String   @default("#3b82f6") // Marker color
+  icon        String   @default("circle")  // Marker icon type
+
+  // Layer behavior
+  isActive    Boolean  @default(true)
+  isDefault   Boolean  @default(false)
+  sortOrder   Int      @default(0)
+
+  // Clustering
+  clusteringEnabled Boolean @default(true)
+  clusterRadius     Int    @default(40)
+
+  // Visibility
+  visibleByDefault  Boolean @default(true)
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
 
