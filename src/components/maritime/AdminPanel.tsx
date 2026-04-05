@@ -231,7 +231,7 @@ const SOURCE_TYPE_OPTIONS = [
 ];
 
 const CRAWL_INTERVAL_OPTIONS = [
-  { value: '', label: '不自动采集' },
+  { value: 'none', label: '不自动采集' },
   { value: '30m', label: '每30分钟' },
   { value: '1h', label: '每1小时' },
   { value: '6h', label: '每6小时' },
@@ -336,7 +336,7 @@ export function AdminPanel({ open, onOpenChange, onNoticesUpdate, embedded = fal
     baseUrl: '',
     crawlConfig: DEFAULT_CRAWL_CONFIG,
     enabled: true,
-    crawlInterval: '',
+    crawlInterval: 'none',
     schedule: '',
     timeoutMs: 120,
     maxItems: 50,
@@ -574,7 +574,7 @@ export function AdminPanel({ open, onOpenChange, onNoticesUpdate, embedded = fal
       baseUrl: '',
       crawlConfig: DEFAULT_CRAWL_CONFIG,
       enabled: true,
-      crawlInterval: '',
+      crawlInterval: 'none',
       schedule: '',
       timeoutMs: 120,
       maxItems: 50,
@@ -596,7 +596,7 @@ export function AdminPanel({ open, onOpenChange, onNoticesUpdate, embedded = fal
       baseUrl: source.baseUrl,
       crawlConfig: source.crawlConfig || '{}',
       enabled: source.enabled,
-      crawlInterval: source.crawlInterval || '',
+      crawlInterval: source.crawlInterval || 'none',
       schedule: source.schedule || '',
       timeoutMs: source.timeoutMs ? Math.round(source.timeoutMs / 1000) : 120,
       maxItems: source.maxItems || 50,
@@ -635,6 +635,7 @@ export function AdminPanel({ open, onOpenChange, onNoticesUpdate, embedded = fal
 
       const payload = {
         ...formData,
+        crawlInterval: formData.crawlInterval === 'none' ? '' : formData.crawlInterval,
         timeoutMs: (formData.timeoutMs || 120) * 1000,
         retryDelayMs: (formData.retryDelayMs || 30) * 1000,
       };
@@ -2417,7 +2418,10 @@ export function AdminPanel({ open, onOpenChange, onNoticesUpdate, embedded = fal
               取消
             </AlertDialogCancel>
             <AlertDialogAction
-              onClick={handleDelete}
+              onClick={(e) => {
+                e.preventDefault();
+                handleDelete();
+              }}
               disabled={deleting}
               className="bg-red-600 hover:bg-red-700 text-white"
             >

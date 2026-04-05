@@ -33,7 +33,10 @@ export async function PUT(
   try {
     const { id } = await params;
     const body = await req.json();
-    const { name, country, region, organization, sourceType, baseUrl, crawlConfig, enabled } = body;
+    const {
+      name, country, region, organization, sourceType, baseUrl, crawlConfig, enabled,
+      crawlInterval, schedule, timeoutMs, maxItems, retryCount, retryDelayMs,
+    } = body;
 
     const existing = await db.dataSource.findUnique({ where: { id } });
     if (!existing) {
@@ -68,6 +71,12 @@ export async function PUT(
         ...(baseUrl !== undefined ? { baseUrl } : {}),
         ...(parsedConfig !== undefined ? { crawlConfig: parsedConfig } : {}),
         ...(enabled !== undefined ? { enabled } : {}),
+        ...(crawlInterval !== undefined ? { crawlInterval } : {}),
+        ...(schedule !== undefined ? { schedule } : {}),
+        ...(timeoutMs !== undefined ? { timeoutMs } : {}),
+        ...(maxItems !== undefined ? { maxItems } : {}),
+        ...(retryCount !== undefined ? { retryCount } : {}),
+        ...(retryDelayMs !== undefined ? { retryDelayMs } : {}),
       },
     });
 

@@ -12,6 +12,7 @@ export async function GET(req: NextRequest) {
     const region = searchParams.get('region') || '';
     const search = searchParams.get('search') || '';
     const bbox = searchParams.get('bbox') || '';
+    const limit = Math.min(parseInt(searchParams.get('limit') || '500', 10), 2000);
 
     const where: Prisma.MaritimeNoticeWhereInput = {
       latitude: { not: null },
@@ -55,6 +56,7 @@ export async function GET(req: NextRequest) {
         longitude: true,
       },
       orderBy: { fetchedAt: 'desc' },
+      take: limit,
     });
 
     const geojson = {

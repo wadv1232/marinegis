@@ -49,7 +49,10 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const { name, country, region, organization, sourceType, baseUrl, crawlConfig, enabled } = body;
+    const {
+      name, country, region, organization, sourceType, baseUrl, crawlConfig, enabled,
+      crawlInterval, schedule, timeoutMs, maxItems, retryCount, retryDelayMs,
+    } = body;
 
     if (!name || typeof name !== 'string' || name.trim() === '') {
       return NextResponse.json(
@@ -81,6 +84,12 @@ export async function POST(req: NextRequest) {
         baseUrl: baseUrl || '',
         crawlConfig: JSON.stringify(parsedConfig),
         enabled: enabled !== false,
+        crawlInterval: crawlInterval || '',
+        schedule: schedule || '',
+        timeoutMs: typeof timeoutMs === 'number' ? timeoutMs : 120000,
+        maxItems: typeof maxItems === 'number' ? maxItems : 50,
+        retryCount: typeof retryCount === 'number' ? retryCount : 2,
+        retryDelayMs: typeof retryDelayMs === 'number' ? retryDelayMs : 30000,
       },
     });
 

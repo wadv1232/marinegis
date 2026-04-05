@@ -365,6 +365,7 @@ export function GeoMap({
   const mapRef = useRef<L.Map | null>(null);
   const markersLayerRef = useRef<L.LayerGroup | null>(null);
   const fullscreenWrapperRef = useRef<HTMLDivElement>(null);
+  const baseLayersRef = useRef<L.TileLayer[]>([]);
 
   // State
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -486,6 +487,7 @@ export function GeoMap({
     if (baseLayers.length > 0) {
       baseLayers[Math.min(activeLayerIndex, baseLayers.length - 1)].addTo(map);
     }
+    baseLayersRef.current = baseLayers;
 
     // Scale control
     if (showScale) {
@@ -529,10 +531,28 @@ export function GeoMap({
     return () => {
       window.removeEventListener('resize', handleResize);
       markersLayerRef.current = null;
+      baseLayersRef.current = [];
       map.remove();
       mapRef.current = null;
     };
   }, []); // map init runs once
+
+  // -----------------------------------------------------------------------
+  // Switch base tile layer when activeLayerIndex changes
+  // -----------------------------------------------------------------------
+  useEffect(() => {
+    const map = mapRef.current;
+    const baseLayers = baseLayersRef.current;
+    if (!map || baseLayers.length === 0) return;
+
+    // Remove all base layers
+    for (const bl of baseLayers) {
+      map.removeLayer(bl);
+    }
+    // Add the newly active one
+    const idx = Math.min(activeLayerIndex, baseLayers.length - 1);
+    baseLayers[idx].addTo(map);
+  }, [activeLayerIndex]);
 
   // -----------------------------------------------------------------------
   // Update markers when items or filters change
