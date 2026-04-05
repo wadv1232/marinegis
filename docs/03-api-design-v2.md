@@ -1,9 +1,21 @@
 # WebGIS 海事地图系统 V2 - API 设计文档
 
-> **版本**: v2.0  
-> **更新日期**: 2025-07-12  
+> **版本**: v2.1  
+> **更新日期**: 2025-07-13  
 > **状态**: Draft  
 > **Base URL**: `http://localhost:3000`  
+
+---
+
+## 实现状态说明
+
+本文档中每个 API 端点均标注了实际实现状态：
+
+| 标记 | 含义 |
+|------|------|
+| ✅ 已实现 | 与实际代码匹配，可正常使用 |
+| ❌ 未实现 | 尚未开发，属于 V2 规划功能 |
+| ⚠️ 路径变更 | 功能存在但实际路径与文档不同 |
 
 ---
 
@@ -75,6 +87,7 @@
 
 ### 1.1 POST `/api/auth/register` — 用户注册
 
+**状态**: ✅ 已实现  
 **权限**: 🔓 公开
 
 **请求体:**
@@ -109,6 +122,7 @@
 
 ### 1.2 POST `/api/auth/login` — 用户登录
 
+**状态**: ✅ 已实现（通过 NextAuth 标准路由 `/api/auth/[...nextauth]`）  
 **权限**: 🔓 公开
 
 **请求体:**
@@ -141,6 +155,7 @@
 
 ### 1.3 POST `/api/auth/logout` — 用户登出
 
+**状态**: ✅ 已实现（通过 NextAuth 标准路由 `/api/auth/signout`）  
 **权限**: 🔒 需要登录
 
 **响应 (200):**
@@ -155,6 +170,7 @@
 
 ### 1.4 GET `/api/auth/session` — 获取当前会话
 
+**状态**: ✅ 已实现（通过 NextAuth 标准路由 `/api/auth/session`）  
 **权限**: 🔓 公开（返回 null 表示未登录）
 
 **响应 (200):**
@@ -175,8 +191,33 @@
 
 ---
 
-### 1.5 POST `/api/auth/change-password` — 修改密码
+### 1.5 GET `/api/auth/me` — 获取当前用户信息
 
+**状态**: ✅ 已实现（自定义路由，补充 NextAuth session 信息）  
+**权限**: 🔒 需要登录
+
+**响应 (200):**
+```json
+{
+  "success": true,
+  "data": {
+    "id": "cmxxx...",
+    "name": "张三",
+    "email": "zhangsan@example.com",
+    "role": "navigator",
+    "avatar": "",
+    "isActive": true,
+    "lastLoginAt": "2025-07-12T09:00:00Z",
+    "createdAt": "2025-07-01T10:00:00Z"
+  }
+}
+```
+
+---
+
+### 1.6 POST `/api/auth/change-password` — 修改密码
+
+**状态**: ❌ 未实现  
 **权限**: 🔒 需要登录
 
 **请求体:**
@@ -189,39 +230,25 @@
 
 ---
 
-## 2. 用户管理 API `/api/user/*`
+## 2. 用户管理 API
 
 ### 2.1 GET `/api/user/profile` — 获取当前用户信息
 
+**状态**: ⚠️ 路径变更 — 实际路径为 `GET /api/auth/me`  
 **权限**: 🔒 需要登录
-
-**响应 (200):**
-```json
-{
-  "success": true,
-  "data": {
-    "id": "cmxxx...",
-    "name": "张三",
-    "email": "zhangsan@example.com",
-    "role": "navigator",
-    "image": null,
-    "status": "active",
-    "createdAt": "2025-07-12T10:00:00Z"
-  }
-}
-```
 
 ---
 
 ### 2.2 PUT `/api/user/profile` — 更新用户信息
 
+**状态**: ⚠️ 路径变更 — 实际路径为 `PUT /api/admin/users/[id]`  
 **权限**: 🔒 需要登录
 
 **请求体:**
 ```json
 {
   "name": "张三丰",
-  "image": "https://example.com/avatar.jpg"
+  "avatar": "https://example.com/avatar.jpg"
 }
 ```
 
@@ -229,33 +256,14 @@
 
 ### 2.3 GET `/api/user/watch-areas` — 获取关注区域
 
+**状态**: ❌ 未实现（📋 规划中）  
 **权限**: 🔒 需要登录（fleet_manager, data_admin, sysadmin）
-
-**响应 (200):**
-```json
-{
-  "success": true,
-  "data": [
-    {
-      "id": "cmxxx...",
-      "name": "南海航线关注区",
-      "description": "广州至新加坡航线",
-      "geojson": { "type": "Polygon", "coordinates": [...] },
-      "noticeTypes": ["navigational_warning", "piracy_warning"],
-      "severityMin": "warning",
-      "notifyMethod": "email",
-      "enabled": true,
-      "noticeCount": 15,
-      "createdAt": "2025-07-01T10:00:00Z"
-    }
-  ]
-}
-```
 
 ---
 
 ### 2.4 POST `/api/user/watch-areas` — 创建关注区域
 
+**状态**: ❌ 未实现（📋 规划中）  
 **权限**: 🔒 需要登录
 
 **请求体:**
@@ -275,30 +283,32 @@
 }
 ```
 
-**响应 (201):** 返回创建的 WatchArea 对象
-
 ---
 
 ### 2.5 PUT `/api/user/watch-areas/[id]` — 更新关注区域
 
+**状态**: ❌ 未实现（📋 规划中）  
 **权限**: 🔒 需要登录（仅所有者）
 
 ---
 
 ### 2.6 DELETE `/api/user/watch-areas/[id]` — 删除关注区域
 
+**状态**: ❌ 未实现（📋 规划中）  
 **权限**: 🔒 需要登录（仅所有者）
 
 ---
 
 ### 2.7 GET `/api/user/subscriptions` — 获取订阅配置
 
+**状态**: ❌ 未实现（📋 规划中）  
 **权限**: 🔒 需要登录
 
 ---
 
 ### 2.8 POST `/api/user/subscriptions` — 创建订阅
 
+**状态**: ❌ 未实现（📋 规划中）  
 **权限**: 🔒 需要登录
 
 **请求体:**
@@ -317,11 +327,12 @@
 
 ---
 
-## 3. 数据源管理 API `/api/sources/*`
+## 3. 数据源管理 API
 
 ### 3.1 GET `/api/sources` — 获取数据源列表
 
-**权限**: 🔓 公开（列表） / 🛡️ 管理员（完整配置）
+**状态**: ⚠️ 路径变更 — 实际路径为 `GET /api/admin/sources`  
+**权限**: 🛡️ 管理员
 
 **Query 参数:**
 | 参数 | 类型 | 默认值 | 说明 |
@@ -347,7 +358,6 @@
       "baseUrl": "https://notice.echart.cn/web/",
       "enabled": true,
       "lastCrawlAt": "2025-07-12T08:00:00Z",
-      "lastCrawlStatus": "success",
       "noticeCount": 45
     }
   ],
@@ -359,6 +369,7 @@
 
 ### 3.2 POST `/api/sources` — 创建数据源
 
+**状态**: ⚠️ 路径变更 — 实际路径为 `POST /api/admin/sources`  
 **权限**: 🛡️ 管理员
 
 **请求体:**
@@ -385,24 +396,28 @@
 
 ### 3.3 GET `/api/sources/[id]` — 获取数据源详情
 
+**状态**: ⚠️ 路径变更 — 实际路径为 `GET /api/admin/sources/[id]`  
 **权限**: 🔒 需要登录
 
 ---
 
 ### 3.4 PUT `/api/sources/[id]` — 更新数据源
 
+**状态**: ⚠️ 路径变更 — 实际路径为 `PUT /api/admin/sources/[id]`  
 **权限**: 🛡️ 管理员
 
 ---
 
 ### 3.5 DELETE `/api/sources/[id]` — 删除数据源
 
+**状态**: ⚠️ 路径变更 — 实际路径为 `DELETE /api/admin/sources/[id]`  
 **权限**: 🛡️ 管理员
 
 ---
 
 ### 3.6 POST `/api/sources/crawl` — 通用采集触发
 
+**状态**: ⚠️ 路径变更 — 实际路径为 `POST /api/admin/run/[id]`  
 **权限**: 🛡️ 管理员
 
 **请求体:**
@@ -464,6 +479,7 @@
 
 ### 3.7 POST `/api/sources/[id]/parse` — 数据解析预览
 
+**状态**: ⚠️ 路径变更 — 实际路径为 `POST /api/admin/parse`  
 **权限**: 🛡️ 管理员
 
 **说明:** 预览数据源解析结果，不写入数据库。用于验证数据源配置是否正确。
@@ -511,6 +527,7 @@
 
 ### 3.8 POST `/api/sources/[id]/test` — 测试数据源连通性
 
+**状态**: ❌ 未实现  
 **权限**: 🛡️ 管理员
 
 **响应 (200):**
@@ -533,10 +550,11 @@
 
 ---
 
-## 4. 通告管理 API `/api/notices/*`（增强版）
+## 4. 海事通告 API `/api/maritime/notices/*`
 
-### 4.1 GET `/api/notices` — 获取通告列表
+### 4.1 GET `/api/maritime/notices` — 获取通告列表
 
+**状态**: ✅ 已实现  
 **权限**: 🔓 公开
 
 **Query 参数:**
@@ -558,12 +576,11 @@
 | sortOrder | string | "desc" | 排序方向 |
 | bbox | string | - | 地理边界框: "lng1,lat1,lng2,lat2" |
 
-**V2 新增**: bbox（地理边界框筛选）、publishedAfter/Before、sourceId、isVerified
-
 ---
 
-### 4.2 GET `/api/notices/[id]` — 获取通告详情
+### 4.2 GET `/api/maritime/notices/[id]` — 获取通告详情
 
+**状态**: ✅ 已实现  
 **权限**: 🔓 公开
 
 **响应 (200):**
@@ -592,9 +609,6 @@
     "keywords": ["改正", "海图", "灯浮"],
     "confidence": 0.85,
     "isVerified": true,
-    "verifiedById": "cmadmin...",
-    "verifiedAt": "2025-07-11T09:00:00Z",
-    "imageUrls": ["https://notice.echart.cn/images/2025-015-1.jpg"],
     "agent": {
       "id": "cmagent...",
       "name": "中国Echart采集Agent"
@@ -606,8 +620,23 @@
 
 ---
 
-### 4.3 POST `/api/notices/[id]/verify` — 审核通告
+### 4.3 PUT `/api/maritime/notices/[id]` — 更新通告
 
+**状态**: ✅ 已实现  
+**权限**: 🛡️ 管理员
+
+---
+
+### 4.4 DELETE `/api/maritime/notices/[id]` — 删除通告
+
+**状态**: ✅ 已实现  
+**权限**: 🛡️ 管理员
+
+---
+
+### 4.5 POST `/api/maritime/notices/[id]/verify` — 审核通告
+
+**状态**: ✅ 已实现  
 **权限**: 🛡️ 管理员
 
 **请求体:**
@@ -638,8 +667,24 @@
 
 ---
 
-### 4.4 POST `/api/notices/[id]/trace` — 溯源验证
+### 4.6 POST `/api/maritime/notices/batch` — 批量操作
 
+**状态**: ✅ 已实现  
+**权限**: 🛡️ 管理员
+
+**请求体:**
+```json
+{
+  "action": "delete",
+  "noticeIds": ["cmxxx1...", "cmxxx2...", "cmxxx3..."]
+}
+```
+
+---
+
+### 4.7 POST `/api/maritime/notices/[id]/trace` — 溯源验证
+
+**状态**: ❌ 未实现（📋 规划中）  
 **权限**: 🛡️ 管理员
 
 **说明:** 重新访问原始来源（sourceUrl），对比当前数据库记录与来源信息的一致性。
@@ -666,25 +711,23 @@
 
 ---
 
-### 4.5 POST `/api/notices/batch-verify` — 批量审核
+### 4.8 GET `/api/maritime/notices/geojson` — GeoJSON 数据
 
-**权限**: 🛡️ 管理员
+**状态**: ✅ 已实现  
+**权限**: 🔓 公开
 
-**请求体:**
-```json
-{
-  "noticeIds": ["cmxxx1...", "cmxxx2...", "cmxxx3..."],
-  "action": "approve"
-}
-```
+**说明:** 返回所有具有坐标的通告的 GeoJSON FeatureCollection。支持 limit 参数（默认500，最大2000）。
+
+**响应 (200):** 标准 GeoJSON FeatureCollection
 
 ---
 
-### 4.6 GET `/api/notices/export/geojson` — 导出 GeoJSON
+### 4.9 GET `/api/maritime/notices/export/geojson` — 导出 GeoJSON
 
+**状态**: ✅ 已实现  
 **权限**: 🔒 需要登录
 
-**Query 参数:** 同 GET `/api/notices` 的筛选参数
+**Query 参数:** 同 GET `/api/maritime/notices` 的筛选参数
 
 **响应 (200):** 标准 GeoJSON FeatureCollection
 ```json
@@ -712,11 +755,12 @@
 
 ---
 
-### 4.7 GET `/api/notices/export/csv` — 导出 CSV
+### 4.10 GET `/api/maritime/notices/export/csv` — 导出 CSV
 
+**状态**: ✅ 已实现  
 **权限**: 🔒 需要登录
 
-**Query 参数:** 同 GET `/api/notices` 的筛选参数
+**Query 参数:** 同 GET `/api/maritime/notices` 的筛选参数
 
 **响应 (200):** `Content-Type: text/csv; charset=utf-8`
 
@@ -724,11 +768,82 @@
 
 ---
 
-## 5. 系统管理 API `/api/admin/*`（增强版）
+## 5. 管理后台 API `/api/admin/*`
 
-### 5.1 GET `/api/admin/users` — 获取用户列表
+### 5.1 GET `/api/admin/stats` — 管理统计
 
-**权限**: 🔐 系统管理员
+**状态**: ✅ 已实现  
+**权限**: 🛡️ 管理员
+
+---
+
+### 5.2 GET/POST `/api/admin/sources` — 数据源 CRUD
+
+**状态**: ✅ 已实现（GET 列表 + POST 创建）  
+**权限**: 🛡️ 管理员
+
+---
+
+### 5.3 GET/PUT/DELETE `/api/admin/sources/[id]` — 单个数据源 CRUD
+
+**状态**: ✅ 已实现  
+**权限**: 🛡️ 管理员
+
+---
+
+### 5.4 GET/PUT `/api/admin/config` — 系统配置 ✅ 已实现
+
+**状态**: ✅ 已实现  
+**权限**: 🛡️ 管理员
+
+**GET 响应 (200):**
+```json
+{
+  "success": true,
+  "data": {
+    "systemName": "WebGIS 海事地图系统",
+    "defaultMapCenter": [22.5, 114.0],
+    "defaultZoom": 5,
+    "crawlDefaults": {
+      "timeoutMs": 120000,
+      "maxItems": 50,
+      "retryCount": 2,
+      "retryDelayMs": 30000
+    },
+    "schedulerEnabled": true
+  }
+}
+```
+
+**PUT 请求体:**
+```json
+{
+  "systemName": "WebGIS 海事地图系统",
+  "defaultMapCenter": [22.5, 114.0],
+  "defaultZoom": 5
+}
+```
+
+---
+
+### 5.5 POST `/api/admin/parse` — 数据解析 ✅ 已实现
+
+**状态**: ✅ 已实现（GET 预览 + POST 解析）  
+**权限**: 🛡️ 管理员
+
+---
+
+### 5.6 POST `/api/admin/run/[id]` — 触发采集
+
+**状态**: ✅ 已实现  
+**权限**: 🛡️ 管理员
+
+---
+
+### 5.7 GET `/api/admin/users` — 获取用户列表
+
+**状态**: ✅ 已实现  
+**权限**: 🛡️ 管理员
 
 **Query 参数:**
 | 参数 | 类型 | 默认值 | 说明 |
@@ -751,7 +866,6 @@
       "role": "navigator",
       "status": "active",
       "noticeCount": 0,
-      "watchAreaCount": 2,
       "lastLoginAt": "2025-07-12T09:00:00Z",
       "createdAt": "2025-07-01T10:00:00Z"
     }
@@ -762,8 +876,27 @@
 
 ---
 
-### 5.2 PUT `/api/admin/users/[id]/role` — 设置用户角色
+### 5.8 PUT `/api/admin/users/[id]` — 更新用户
 
+**状态**: ✅ 已实现  
+**权限**: 🛡️ 管理员
+
+**请求体:**
+```json
+{
+  "name": "张三丰",
+  "role": "data_admin",
+  "isActive": true
+}
+```
+
+**role 可选值:** `navigator`, `fleet_manager`, `data_admin`, `sysadmin`
+
+---
+
+### 5.9 PUT `/api/admin/users/[id]/role` — 设置用户角色
+
+**状态**: ⚠️ 路径变更 — 功能已合并到 `PUT /api/admin/users/[id]`  
 **权限**: 🔐 系统管理员
 
 **请求体:**
@@ -773,27 +906,25 @@
 }
 ```
 
-**role 可选值:** `navigator`, `fleet_manager`, `data_admin`, `sysadmin`
-
 ---
 
-### 5.3 PUT `/api/admin/users/[id]/status` — 设置用户状态
+### 5.10 PUT `/api/admin/users/[id]/status` — 设置用户状态
 
+**状态**: ⚠️ 路径变更 — 功能已合并到 `PUT /api/admin/users/[id]`  
 **权限**: 🔐 系统管理员
 
 **请求体:**
 ```json
 {
-  "status": "disabled"
+  "isActive": false
 }
 ```
 
-**status 可选值:** `active`, `disabled`
-
 ---
 
-### 5.4 POST `/api/admin/users/[id]/reset-password` — 重置用户密码
+### 5.11 POST `/api/admin/users/[id]/reset-password` — 重置用户密码
 
+**状态**: ❌ 未实现  
 **权限**: 🔐 系统管理员
 
 **请求体:**
@@ -805,8 +936,90 @@
 
 ---
 
-### 5.5 GET `/api/admin/audit-logs` — 获取审计日志
+### 5.12 GET `/api/admin/crawl-logs` — 获取采集日志
 
+**状态**: ✅ 已实现（GET 列表 + DELETE 清空）  
+**权限**: 🛡️ 管理员
+
+**Query 参数:**
+| 参数 | 类型 | 默认值 | 说明 |
+|------|------|--------|------|
+| sourceId | string | - | 数据源ID筛选 |
+| status | string | - | 状态筛选 |
+| startDate | string | - | 起始日期 |
+| endDate | string | - | 截止日期 |
+| page | number | 1 | 页码 |
+| pageSize | number | 50 | 每页数量 |
+
+---
+
+### 5.13 GET `/api/admin/crawl-logs/[id]` — 获取日志详情
+
+**状态**: ✅ 已实现  
+**权限**: 🛡️ 管理员
+
+---
+
+### 5.14 GET `/api/admin/notices/review` — 审核列表
+
+**状态**: ✅ 已实现  
+**权限**: 🛡️ 管理员
+
+---
+
+### 5.15 POST `/api/admin/notices/[id]/verify` — 单个审核
+
+**状态**: ✅ 已实现  
+**权限**: 🛡️ 管理员
+
+---
+
+### 5.16 POST `/api/admin/notices/review/batch` — 批量审核
+
+**状态**: ✅ 已实现  
+**权限**: 🛡️ 管理员
+
+**请求体:**
+```json
+{
+  "noticeIds": ["cmxxx1...", "cmxxx2...", "cmxxx3..."],
+  "action": "approve"
+}
+```
+
+---
+
+### 5.17 GET `/api/admin/countries` — 获取国家列表
+
+**状态**: ✅ 已实现  
+**权限**: 🔓 公开
+
+---
+
+### 5.18 GET `/api/admin/regions` — 获取区域列表
+
+**状态**: ✅ 已实现  
+**权限**: 🔓 公开
+
+---
+
+### 5.19 GET `/api/admin/scheduler/status` — 调度器状态
+
+**状态**: ✅ 已实现  
+**权限**: 🛡️ 管理员
+
+---
+
+### 5.20 POST `/api/admin/scheduler/reload` — 重新加载调度器
+
+**状态**: ✅ 已实现  
+**权限**: 🛡️ 管理员
+
+---
+
+### 5.21 GET `/api/admin/audit-logs` — 获取审计日志
+
+**状态**: ❌ 未实现（📋 规划中）  
 **权限**: 🛡️ 管理员
 
 **Query 参数:**
@@ -822,8 +1035,9 @@
 
 ---
 
-### 5.6 GET `/api/admin/system/status` — 系统状态
+### 5.22 GET `/api/admin/system/status` — 系统状态
 
+**状态**: ❌ 未实现（📋 规划中）  
 **权限**: 🛡️ 管理员
 
 **响应 (200):**
@@ -852,95 +1066,158 @@
 
 ---
 
-## 6. 现有 API 变更（V1 → V2）
+## 6. 海事数据扩展 API `/api/maritime/*`
 
-### 6.1 GET `/api/maritime/notices` — 增加用户隔离
+### 6.1 GET `/api/maritime/stats` — 统计数据
 
-**变更:** 新增 `bbox` 参数和用户关注区域自动过滤
-
-| 参数 | 类型 | 新增 | 说明 |
-|------|------|------|------|
-| bbox | string | ✅ | 地理边界框筛选 |
-| publishedAfter | string | ✅ | 发布时间起始 |
-| publishedBefore | string | ✅ | 发布时间截止 |
-| sourceId | string | ✅ | 数据源筛选 |
-| isVerified | string | ✅ | 审核状态筛选 |
-| watchArea | string | ✅ | 关注区域ID（仅返回区域内的通告） |
+**状态**: ✅ 已实现  
+**权限**: 🔓 公开
 
 ---
 
-### 6.2 GET `/api/maritime/stats` — 增加用户维度
+### 6.2 GET/POST `/api/maritime/agents` — Agent 管理
 
-**变更:** 登录用户返回个性化统计
+**状态**: ✅ 已实现（GET 列表 + POST 创建）  
+**权限**: 🛡️ 管理员 (POST) / 🔓 公开 (GET)
 
-**响应 (200) - 登录用户:**
+---
+
+### 6.3 GET/DELETE `/api/maritime/agents/[id]` — 单个 Agent
+
+**状态**: ✅ 已实现  
+**权限**: 🛡️ 管理员
+
+---
+
+### 6.4 POST `/api/maritime/agents/[id]/run` — 运行 Agent
+
+**状态**: ✅ 已实现  
+**权限**: 🛡️ 管理员
+
+---
+
+### 6.5 GET `/api/maritime/sources` — 海事数据源列表
+
+**状态**: ✅ 已实现（只读视图）  
+**权限**: 🔓 公开
+
+---
+
+### 6.6 POST/GET `/api/maritime/parse-chart-cor` — NGA 海图改正解析 ✅ 新增
+
+**状态**: ✅ 已实现  
+**权限**: 🛡️ 管理员
+
+**POST 请求体:**
+```json
+{
+  "data": "NGA 海图改正通告原始文本...",
+  "sourceName": "NGA Chart Corrections",
+  "format": "text"
+}
+```
+
+**GET 响应 (200):** 返回 NGA 海图改正解析示例数据
 ```json
 {
   "success": true,
   "data": {
-    "totalNotices": 1250,
-    "byType": { ... },
-    "bySeverity": { ... },
-    "byCountry": { ... },
-    "recentCount": 25,
-    "activeAgents": 5,
-    "topSources": [ ... ],
-    "myStats": {
-      "watchAreaNotices": 15,
-      "unreadEmergency": 3,
-      "subscribedNew": 8
-    }
+    "parserType": "nga_chart_cor",
+    "sampleCount": 5,
+    "notices": [ ... ]
   }
 }
 ```
 
 ---
 
-### 6.3 Agent Service API (Port 3003) — V2 增强
+### 6.7 POST/GET `/api/maritime/pipeline` — 数据管道 ✅ 新增
 
-### POST `/api/run/:sourceId` — 增强采集接口
+**状态**: ✅ 已实现  
+**权限**: 🛡️ 管理员
 
-**新增请求体参数:**
+**POST 请求体:**
 ```json
 {
-  "preview": false,
-  "limit": 20,
-  "forceRefresh": false
+  "sourceName": "NGA Chart Corrections",
+  "parserType": "nga_chart_cor",
+  "config": {
+    "limit": 50,
+    "preview": false
+  }
 }
 ```
 
-### GET `/api/parsers` — 列出可用 Parser
+**GET 响应 (200):** 管道运行列表
+```json
+{
+  "success": true,
+  "data": [
+    {
+      "id": "cmxxx...",
+      "sourceName": "NGA Chart Corrections",
+      "parserType": "nga_chart_cor",
+      "status": "done",
+      "progress": 100,
+      "rawCount": 10,
+      "parsedCount": 8,
+      "savedCount": 7,
+      "skippedCount": 1,
+      "elapsedMs": 25000,
+      "createdAt": "2025-07-12T10:00:00Z"
+    }
+  ]
+}
+```
+
+---
+
+### 6.8 GET `/api/maritime/pipeline/[id]` — 管道详情 ✅ 新增
+
+**状态**: ✅ 已实现  
+**权限**: 🛡️ 管理员
 
 **响应 (200):**
 ```json
 {
   "success": true,
-  "parsers": [
-    { "type": "web_page", "description": "通用网页抓取", "supportedTypes": ["web_page"] },
-    { "type": "pdf_list", "description": "PDF文件解析", "supportedTypes": ["pdf_list"] },
-    { "type": "api_rss", "description": "API/RSS接口", "supportedTypes": ["api_rss", "api", "rss"] },
-    { "type": "echart_cn", "description": "中国电子海图改正", "supportedTypes": ["echart_cn"] },
-    { "type": "noaa", "description": "NOAA航行警告", "supportedTypes": ["noaa"] },
-    { "type": "web_search", "description": "网络搜索", "supportedTypes": ["web_search"] }
-  ]
+  "data": {
+    "id": "cmxxx...",
+    "sourceName": "NGA Chart Corrections",
+    "parserType": "nga_chart_cor",
+    "status": "done",
+    "stage": "saving",
+    "progress": 100,
+    "rawCount": 10,
+    "parsedCount": 8,
+    "savedCount": 7,
+    "skippedCount": 1,
+    "errorCount": 0,
+    "errors": [],
+    "config": {},
+    "elapsedMs": 25000,
+    "triggeredBy": "manual",
+    "createdAt": "2025-07-12T10:00:00Z",
+    "finishedAt": "2025-07-12T10:00:25Z",
+    "rawSources": [ ... ]
+  }
 }
 ```
 
-### POST `/api/sources/[id]/preview` — 预览解析结果
+---
 
-**请求体:**
-```json
-{
-  "config": { ... },
-  "limit": 3
-}
-```
+### 6.9 POST `/api/maritime/run-predefined` — 预定义采集任务
+
+**状态**: ✅ 已实现  
+**权限**: 🛡️ 管理员
 
 ---
 
 ## 7. WebSocket API（V2+ 预留）
 
 ### 7.1 连接 `ws://localhost:3000/ws`
+
+**状态**: 📋 规划中
 
 **用途:** 实时推送新增通告和采集状态
 
@@ -986,47 +1263,123 @@
 
 ---
 
-## 8. API 路由总览
+## 8. Agent Service API (Port 3003) — V2 增强
 
-| 方法 | 路径 | 权限 | V2状态 | 说明 |
-|------|------|------|--------|------|
-| POST | /api/auth/register | 🔓 | **新增** | 用户注册 |
-| POST | /api/auth/login | 🔓 | **新增** | 用户登录 |
-| POST | /api/auth/logout | 🔒 | **新增** | 用户登出 |
-| GET | /api/auth/session | 🔓 | **新增** | 当前会话 |
-| POST | /api/auth/change-password | 🔒 | **新增** | 修改密码 |
-| GET | /api/user/profile | 🔒 | **新增** | 用户信息 |
-| PUT | /api/user/profile | 🔒 | **新增** | 更新信息 |
-| GET | /api/user/watch-areas | 🔒 | **新增** | 关注区域 |
-| POST | /api/user/watch-areas | 🔒 | **新增** | 创建关注区域 |
-| PUT | /api/user/watch-areas/[id] | 🔒 | **新增** | 更新关注区域 |
-| DELETE | /api/user/watch-areas/[id] | 🔒 | **新增** | 删除关注区域 |
-| GET | /api/user/subscriptions | 🔒 | **新增** | 订阅列表 |
-| POST | /api/user/subscriptions | 🔒 | **新增** | 创建订阅 |
-| GET | /api/sources | 🔓 | **增强** | 数据源列表 |
-| POST | /api/sources | 🛡️ | **增强** | 创建数据源 |
-| GET | /api/sources/[id] | 🔒 | **新增** | 数据源详情 |
-| PUT | /api/sources/[id] | 🛡️ | **新增** | 更新数据源 |
-| DELETE | /api/sources/[id] | 🛡️ | **新增** | 删除数据源 |
-| POST | /api/sources/crawl | 🛡️ | **新增** | 通用采集 |
-| POST | /api/sources/[id]/parse | 🛡️ | **新增** | 解析预览 |
-| POST | /api/sources/[id]/test | 🛡️ | **新增** | 连通性测试 |
-| GET | /api/notices | 🔓 | **增强** | 通告列表 |
-| GET | /api/notices/[id] | 🔓 | 已有 | 通告详情 |
-| POST | /api/notices/[id]/verify | 🛡️ | **增强** | 审核通告 |
-| POST | /api/notices/[id]/trace | 🛡️ | **新增** | 溯源验证 |
-| POST | /api/notices/batch-verify | 🛡️ | **新增** | 批量审核 |
-| GET | /api/notices/export/geojson | 🔒 | **新增** | GeoJSON导出 |
-| GET | /api/notices/export/csv | 🔒 | **新增** | CSV导出 |
-| GET | /api/maritime/stats | 🔓 | **增强** | 统计 |
-| GET | /api/maritime/agents | 🔓 | 已有 | Agent列表 |
-| POST | /api/maritime/agents | 🛡️ | 已有 | 创建Agent |
-| POST | /api/maritime/agents/[id]/run | 🛡️ | 已有 | 运行Agent |
-| GET | /api/admin/stats | 🛡️ | 已有 | 管理统计 |
-| GET | /api/admin/sources | 🛡️ | 已有 | 管理数据源 |
-| GET | /api/admin/users | 🔐 | **新增** | 用户列表 |
-| PUT | /api/admin/users/[id]/role | 🔐 | **新增** | 设置角色 |
-| PUT | /api/admin/users/[id]/status | 🔐 | **新增** | 设置状态 |
-| POST | /api/admin/users/[id]/reset-password | 🔐 | **新增** | 重置密码 |
-| GET | /api/admin/audit-logs | 🛡️ | **新增** | 审计日志 |
-| GET | /api/admin/system/status | 🛡️ | **新增** | 系统状态 |
+### 8.1 POST `/api/run/:sourceId` — 增强采集接口
+
+**状态**: ⚠️ 路径变更 — 实际通过主服务 `POST /api/admin/run/[id]` 代理调用  
+**权限**: 🛡️ 管理员
+
+**新增请求体参数:**
+```json
+{
+  "preview": false,
+  "limit": 20,
+  "forceRefresh": false
+}
+```
+
+### 8.2 GET `/api/parsers` — 列出可用 Parser
+
+**状态**: ❌ 未实现（Parser 注册信息通过管理面板直接获取）  
+**权限**: 🛡️ 管理员
+
+**响应 (200):**
+```json
+{
+  "success": true,
+  "parsers": [
+    { "type": "web_page", "description": "通用网页抓取", "supportedTypes": ["web_page"] },
+    { "type": "pdf_list", "description": "PDF文件解析", "supportedTypes": ["pdf_list"] },
+    { "type": "api_rss", "description": "API/RSS接口", "supportedTypes": ["api_rss", "api", "rss"] },
+    { "type": "echart_cn", "description": "中国电子海图改正", "supportedTypes": ["echart_cn"] },
+    { "type": "noaa", "description": "NOAA航行警告", "supportedTypes": ["noaa"] },
+    { "type": "web_search", "description": "网络搜索", "supportedTypes": ["web_search"] },
+    { "type": "nga_chart_cor", "description": "NGA海图改正", "supportedTypes": ["nga_chart_cor"] }
+  ]
+}
+```
+
+---
+
+## 9. API 路由总览
+
+| 方法 | 路径 | 权限 | 实现状态 | 说明 |
+|------|------|------|----------|------|
+| POST | /api/auth/register | 🔓 | ✅ 已实现 | 用户注册 |
+| GET | /api/auth/session | 🔓 | ✅ 已实现 | 当前会话 (NextAuth) |
+| POST | /api/auth/login | 🔓 | ✅ 已实现 | 用户登录 (NextAuth) |
+| POST | /api/auth/logout | 🔒 | ✅ 已实现 | 用户登出 (NextAuth) |
+| GET | /api/auth/me | 🔒 | ✅ 已实现 | 当前用户详情 |
+| POST | /api/auth/change-password | 🔒 | ❌ 未实现 | 修改密码 |
+| GET | /api/user/profile | 🔒 | ⚠️ → /api/auth/me | 用户信息 |
+| PUT | /api/user/profile | 🔒 | ⚠️ → /api/admin/users/[id] | 更新信息 |
+| GET | /api/user/watch-areas | 🔒 | ❌ 未实现 | 关注区域 (📋规划) |
+| POST | /api/user/watch-areas | 🔒 | ❌ 未实现 | 创建关注区域 (📋规划) |
+| PUT | /api/user/watch-areas/[id] | 🔒 | ❌ 未实现 | 更新关注区域 (📋规划) |
+| DELETE | /api/user/watch-areas/[id] | 🔒 | ❌ 未实现 | 删除关注区域 (📋规划) |
+| GET | /api/user/subscriptions | 🔒 | ❌ 未实现 | 订阅列表 (📋规划) |
+| POST | /api/user/subscriptions | 🔒 | ❌ 未实现 | 创建订阅 (📋规划) |
+| GET | /api/maritime/notices | 🔓 | ✅ 已实现 | 通告列表 |
+| GET | /api/maritime/notices/[id] | 🔓 | ✅ 已实现 | 通告详情 |
+| PUT | /api/maritime/notices/[id] | 🛡️ | ✅ 已实现 | 更新通告 |
+| DELETE | /api/maritime/notices/[id] | 🛡️ | ✅ 已实现 | 删除通告 |
+| POST | /api/maritime/notices/[id]/verify | 🛡️ | ✅ 已实现 | 审核通告 |
+| POST | /api/maritime/notices/batch | 🛡️ | ✅ 已实现 | 批量操作 |
+| GET | /api/maritime/notices/geojson | 🔓 | ✅ 已实现 | GeoJSON 数据 |
+| GET | /api/maritime/notices/export/geojson | 🔒 | ✅ 已实现 | GeoJSON 导出 |
+| GET | /api/maritime/notices/export/csv | 🔒 | ✅ 已实现 | CSV 导出 |
+| POST | /api/maritime/notices/[id]/trace | 🛡️ | ❌ 未实现 | 溯源验证 (📋规划) |
+| GET | /api/maritime/stats | 🔓 | ✅ 已实现 | 统计数据 |
+| GET | /api/maritime/agents | 🔓/🛡️ | ✅ 已实现 | Agent 列表/创建 |
+| POST | /api/maritime/agents | 🛡️ | ✅ 已实现 | 创建 Agent |
+| GET | /api/maritime/agents/[id] | 🛡️ | ✅ 已实现 | Agent 详情 |
+| DELETE | /api/maritime/agents/[id] | 🛡️ | ✅ 已实现 | 删除 Agent |
+| POST | /api/maritime/agents/[id]/run | 🛡️ | ✅ 已实现 | 运行 Agent |
+| GET | /api/maritime/sources | 🔓 | ✅ 已实现 | 数据源列表 |
+| POST | /api/maritime/parse-chart-cor | 🛡️ | ✅ 已实现 | NGA 海图改正解析 |
+| GET | /api/maritime/parse-chart-cor | 🛡️ | ✅ 已实现 | NGA 示例数据 |
+| POST | /api/maritime/pipeline | 🛡️ | ✅ 已实现 | 创建管道 |
+| GET | /api/maritime/pipeline | 🛡️ | ✅ 已实现 | 管道列表 |
+| GET | /api/maritime/pipeline/[id] | 🛡️ | ✅ 已实现 | 管道详情 |
+| POST | /api/maritime/run-predefined | 🛡️ | ✅ 已实现 | 预定义采集 |
+| GET | /api/admin/stats | 🛡️ | ✅ 已实现 | 管理统计 |
+| GET | /api/admin/config | 🛡️ | ✅ 已实现 | 系统配置 |
+| PUT | /api/admin/config | 🛡️ | ✅ 已实现 | 更新配置 |
+| GET | /api/admin/sources | 🛡️ | ✅ 已实现 | 数据源列表 |
+| POST | /api/admin/sources | 🛡️ | ✅ 已实现 | 创建数据源 |
+| GET | /api/admin/sources/[id] | 🛡️ | ✅ 已实现 | 数据源详情 |
+| PUT | /api/admin/sources/[id] | 🛡️ | ✅ 已实现 | 更新数据源 |
+| DELETE | /api/admin/sources/[id] | 🛡️ | ✅ 已实现 | 删除数据源 |
+| GET | /api/admin/parse | 🛡️ | ✅ 已实现 | 解析预览 |
+| POST | /api/admin/parse | 🛡️ | ✅ 已实现 | 数据解析 |
+| POST | /api/admin/run/[id] | 🛡️ | ✅ 已实现 | 触发采集 |
+| GET | /api/admin/users | 🛡️ | ✅ 已实现 | 用户列表 |
+| PUT | /api/admin/users/[id] | 🛡️ | ✅ 已实现 | 更新用户 |
+| GET | /api/admin/crawl-logs | 🛡️ | ✅ 已实现 | 采集日志 |
+| DELETE | /api/admin/crawl-logs | 🛡️ | ✅ 已实现 | 清空日志 |
+| GET | /api/admin/crawl-logs/[id] | 🛡️ | ✅ 已实现 | 日志详情 |
+| GET | /api/admin/notices/review | 🛡️ | ✅ 已实现 | 审核列表 |
+| POST | /api/admin/notices/[id]/verify | 🛡️ | ✅ 已实现 | 单个审核 |
+| POST | /api/admin/notices/review/batch | 🛡️ | ✅ 已实现 | 批量审核 |
+| GET | /api/admin/countries | 🔓 | ✅ 已实现 | 国家列表 |
+| GET | /api/admin/regions | 🔓 | ✅ 已实现 | 区域列表 |
+| GET | /api/admin/scheduler/status | 🛡️ | ✅ 已实现 | 调度器状态 |
+| POST | /api/admin/scheduler/reload | 🛡️ | ✅ 已实现 | 重新加载调度 |
+| GET | /api/admin/audit-logs | 🛡️ | ❌ 未实现 | 审计日志 (📋规划) |
+| GET | /api/admin/system/status | 🛡️ | ❌ 未实现 | 系统状态 (📋规划) |
+
+---
+
+## 10. 实现统计
+
+| 分类 | ✅ 已实现 | ❌ 未实现 | ⚠️ 路径变更 | 总计 |
+|------|-----------|-----------|-------------|------|
+| 认证 API (/api/auth) | 5 | 1 | 0 | 6 |
+| 用户 API (/api/user) | 0 | 6 | 2 | 8 |
+| 通告 API (/api/maritime/notices) | 7 | 1 | 0 | 8 |
+| 管理 API (/api/admin) | 16 | 2 | 2 | 20 |
+| 扩展 API (/api/maritime) | 9 | 0 | 0 | 9 |
+| WebSocket | 0 | 1 | 0 | 1 |
+| Agent Service (3003) | 0 | 1 | 1 | 2 |
+| **总计** | **37** | **12** | **5** | **54** |

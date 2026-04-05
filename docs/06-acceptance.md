@@ -1,7 +1,7 @@
 # 验收标准
 
-> **版本**: v2.0  
-> **更新日期**: 2025-07-12  
+> **版本**: v2.1  
+> **更新日期**: 2025-07-13  
 > **测试基准**: 15项集成测试全部通过（100% PASS）  
 
 ---
@@ -114,7 +114,7 @@
 
 | # | 验收项 | 状态 | 备注 |
 |---|--------|------|------|
-| 9.1 | ParserRegistry 注册中心 | ✅ PASS | 自动注册3个内置 Parser |
+| 9.1 | ParserRegistry 注册中心 | ✅ PASS | 自动注册5个内置 Parser（echart_cn, noaa, pdf_list, web_search, nga_chart_cor） |
 | 9.2 | BaseSourceParser 抽象基类 | ✅ PASS | parse/enrichNotice/extractGeo/classifyNotice |
 | 9.3 | EchartCnParser (echart_cn) | ✅ PASS | VLM图片识别，5条真实数据验证 |
 | 9.4 | NoaaParser (noaa) | ✅ PASS | site:限定搜索 |
@@ -147,6 +147,49 @@
 
 ---
 
+## 十二、数据管道引擎
+
+| # | 验收项 | 状态 | 备注 |
+|---|--------|------|------|
+| 9.x.1 | POST /api/maritime/pipeline 接口可正常执行管道 | ✅ PASS | acquire → store_raw → parse → normalize → store → done |
+| 9.x.2 | 管道包含六个阶段 | ✅ PASS | acquire → store_raw → parse → normalize → store → done 完整生命周期 |
+| 9.x.3 | GET /api/maritime/pipeline/[id] 可查询历史运行详情 | ✅ PASS | 返回阶段状态、时间戳、错误信息 |
+| 9.x.4 | 管道结果包含 savedCount、errorCount 等统计 | ✅ PASS | 统计字段完整 |
+
+---
+
+## 十三、NGA Chart Corrections Parser
+
+| # | 验收项 | 状态 | 备注 |
+|---|--------|------|------|
+| 10.x.1 | 系统支持 nga_chart_cor Parser 类型 | ✅ PASS | 第5种内置 Parser，约880行代码 |
+| 10.x.2 | 能从 NGA PDF 下载链接提取改正通告 | ✅ PASS | 支持 NGA 年度改正通告 PDF |
+| 10.x.3 | 正确解析 DMS/DDM 坐标格式 | ✅ PASS | 度分秒(DMS)和度分(DDM)格式解析 |
+| 10.x.4 | POST /api/maritime/parse-chart-cor 接口可用 | ✅ PASS | 接收 PDF URL，返回解析后的改正通告 |
+
+---
+
+## 十四、系统配置 API
+
+| # | 验收项 | 状态 | 备注 |
+|---|--------|------|------|
+| 11.x.1 | GET /api/admin/config 返回系统配置 | ✅ PASS | 返回完整配置项 |
+| 11.x.2 | PUT /api/admin/config 可更新配置 | ✅ PASS | 支持部分更新 |
+| 11.x.3 | 配置持久化到 db/system-config.json | ✅ PASS | 文件级持久化存储 |
+
+---
+
+## 十五、PDF 混合提取
+
+| # | 验收项 | 状态 | 备注 |
+|---|--------|------|------|
+| 12.x.1 | 引入 pdfjs-dist 作为主要 PDF 文本提取工具 | ✅ PASS | pdfjs-dist@5.6.205，兼容 legacy 构建 |
+| 12.x.2 | extractTextFromPdf() 可提取多页PDF全文 | ✅ PASS | 基于文本层提取，支持进度回调 |
+| 12.x.3 | extractPdfContentHybrid() 实现文本提取+VLM回退混合策略 | ✅ PASS | 质量评估→VLM回退→降级处理三级策略 |
+| 12.x.4 | renderPdfPageToImage() 可渲染PDF页面为图片 | ✅ PASS | PNG base64 输出，用于 VLM 视觉识别 |
+
+---
+
 ## 验收总结
 
 | 类别 | 总项 | PASS | PARTIAL | FAIL | 通过率 |
@@ -162,10 +205,14 @@
 | Parser 抽象层 | 7 | 7 | 0 | 0 | 100% |
 | 真实数据源 | 4 | 4 | 0 | 0 | 100% |
 | 代码质量 | 5 | 5 | 0 | 0 | 100% |
-| **总计** | **64** | **62** | **2** | **0** | **96.9%** |
+| 数据管道引擎 | 4 | 4 | 0 | 0 | 100% |
+| NGA Chart Corrections Parser | 4 | 4 | 0 | 0 | 100% |
+| 系统配置 API | 3 | 3 | 0 | 0 | 100% |
+| PDF 混合提取 | 4 | 4 | 0 | 0 | 100% |
+| **总计** | **79** | **77** | **2** | **0** | **97.5%** |
 
 \* 可溯源通过率60%的说明：
 - referenceId 填充率 0%：web_search 采集的通用网页通告无标准编号格式，属于数据源固有限制。专用 Parser（echart_cn）有 referenceId 提取能力。
 - publishedAt 填充率 45%：部分网页未明确标注发布日期。后续可通过 LLM 辅助推断提升。
 
-**结论**: 64项验收标准中62项完全通过，2项部分通过（均为 web_search 数据源固有局限，非系统缺陷）。系统核心功能完整，达到交付标准。
+**结论**: 79项验收标准中77项完全通过，2项部分通过（均为 web_search 数据源固有局限，非系统缺陷）。系统核心功能完整，数据管道、NGA Parser、系统配置、PDF混合提取等新增模块均已通过验收，达到交付标准。

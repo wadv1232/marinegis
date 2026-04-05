@@ -1,7 +1,7 @@
 # WebGIS 海事地图系统 — 交付报告
 
-> **版本**: v2.0  
-> **更新日期**: 2025-07-12  
+> **版本**: v2.1  
+> **更新日期**: 2025-07-13  
 > **状态**: 全功能交付  
 
 ---
@@ -112,6 +112,7 @@
 - `GET /api/admin/crawl-logs/[id]` — 采集日志详情
 - `GET /api/admin/scheduler/status` — 调度器状态
 - `POST /api/admin/scheduler/reload` — 重载调度器
+- `GET/PUT /api/admin/config` — 系统配置查询/更新
 
 **相关文件**:
 - `src/components/maritime/AdminPanel.tsx` — 管理后台面板（6 Tab）
@@ -167,6 +168,7 @@
 | **NoaaParser** | noaa, web_search | NOAA 专用：site:限定搜索 + page_reader 内容提取 | ✅ |
 | **PdfListParser** | pdf_list | PDF 通用：列表页抓取 + 5种regex PDF链接 + VLM内容提取 | ✅ |
 | **WebSearchParser** | web_search | 通用搜索：web_search + page_reader + LLM geo提取 | ✅ |
+| **NgaChartCorParser** | nga_chart_cor | NGA 改正通告：PDF下载 + pdfjs-dist文本提取 + VLM回退 + DMS/DDM坐标解析（约880行） | ✅ |
 
 **架构亮点**:
 - 策略模式：SourceParser 接口 + PARSER_REGISTRY，新增 Parser 只需实现接口并注册
@@ -196,7 +198,110 @@ Elapsed: 25.2s
 
 ---
 
-### 9. 代码模块化 (`src/lib/maritime/`)
+### 9. 独立子模块 (`modules/`)
+
+| 模块 | 路径 | 说明 | 状态 |
+|------|------|------|------|
+| **geo-map** | `modules/geo-map/` | 地图工具库：坐标转换、距离计算、GeoJSON工具 | ✅ |
+| **data-crawler** | `modules/data-crawler/` | 数据采集引擎：搜索、网页抓取、PDF提取 | ✅ |
+| **geo-pipeline** | `modules/geo-pipeline/` | 数据管道引擎：统一 acquire → store → normalize 流水线 | ✅ |
+
+**模块架构**:
+- 各模块独立 package.json，可独立开发和测试
+- 通过 TypeScript barrel export (`src/index.ts`) 暴露公共 API
+- 主项目通过 workspace 或相对路径引用模块
+
+**相关文件**:
+- `modules/geo-map/src/` — 坐标转换/距离计算工具
+- `modules/data-crawler/src/` — 网页抓取器、搜索器、PDF工具
+- `modules/geo-pipeline/src/` — 管道定义、阶段执行器、状态管理
+
+---
+
+### 10. NGA Chart Corrections Parser
+
+| 功能 | 说明 | 状态 |
+|------|------|------|
+| Parser 类型 | `nga_chart_cor` — 第5种内置 Parser | ✅ |
+| PDF 下载 | 从 NGA 网站下载改正通告 PDF | ✅ |
+| 混合提取 | pdfjs-dist 文本提取 + VLM 视觉回退 | ✅ |
+| 坐标解析 | DMS（度分秒）和 DDM（度分）格式解析 | ✅ |
+| 改正信息提取 | 海图编号、改正日期、改正内容、坐标区域 | ✅ |
+| API 端点 | POST /api/maritime/parse-chart-cor | ✅ |
+| 代码规模 | 约880行（Parser + 工具函数） | ✅ |
+
+**相关文件**:
+- `mini-services/maritime-agent/index.ts` — NgaChartCorParser 实现
+- `src/app/api/maritime/parse-chart-cor/route.ts` — 独立 API 端点
+
+---
+
+### 11. 数据管道引擎 (Pipeline Engine)
+
+| 功能 | 说明 | 状态 |
+|------|------|------|
+| 管道定义 | 六阶段流水线：acquire → store_raw → parse → normalize → store → done | ✅ |
+| 执行 API | POST /api/maritime/pipeline — 触发管道执行 | ✅ |
+| 查询 API | GET /api/maritime/pipeline/[id] — 查询历史运行详情 | ✅ |
+| 阶段追踪 | 每个阶段记录状态、时间戳、错误信息 | ✅ |
+| 统计结果 | 返回 savedCount、errorCount、totalProcessed 等统计 | ✅ |
+| 状态持久化 | 管道运行记录写入数据库 | ✅ |
+
+**相关文件**:
+- `modules/geo-pipeline/src/` — 管道引擎核心
+- `src/app/api/maritime/pipeline/route.ts` — 管道执行 API
+- `src/app/api/maritime/pipeline/[id]/route.ts` — 管道查询 API
+
+---
+
+### 12. 采集页面 (Collect Page)
+
+| 功能 | 说明 | 状态 |
+|------|------|------|
+| 采集仪表板 | `src/app/collect/page.tsx` 独立采集管理页面 | ✅ |
+| 数据源列表 | 展示所有已配置数据源及其状态 | ✅ |
+| 一键采集 | 快速触发单个或批量数据源采集 | ✅ |
+| 采集进度 | 实时显示采集进度和结果 | ✅ |
+
+**相关文件**:
+- `src/app/collect/page.tsx` — 采集管理页面
+
+---
+
+### 13. PDF 混合提取
+
+| 功能 | 说明 | 状态 |
+|------|------|------|
+| pdfjs-dist | 引入 pdfjs-dist@5.6.205 作为主要文本提取工具 | ✅ |
+| 文本提取 | `extractTextFromPdf()` — 多页 PDF 全文提取，支持进度回调 | ✅ |
+| 混合策略 | `extractPdfContentHybrid()` — 文本提取 + VLM 回退混合策略 | ✅ |
+| 页面渲染 | `renderPdfPageToImage()` — 渲染 PDF 页面为 PNG 图片 | ✅ |
+| PDF 信息 | `getPdfInfo()` — 轻量级页数和元数据获取 | ✅ |
+| 质量评估 | 文本长度阈值、字符密度、关键词匹配、垃圾文本检测 | ✅ |
+| 三级降级 | pdfjs文本 → VLM回退 → 低置信度文本 | ✅ |
+
+**相关文件**:
+- `modules/data-crawler/src/utils/pdf.ts` — PDF 文本提取工具
+- `modules/data-crawler/src/utils/hybrid-pdf-extractor.ts` — 混合提取策略
+- `modules/data-crawler/src/utils/canvas.d.ts` — @napi-rs/canvas 类型声明
+
+---
+
+### 14. 系统配置 API
+
+| 功能 | 说明 | 状态 |
+|------|------|------|
+| 获取配置 | GET /api/admin/config — 返回系统配置 | ✅ |
+| 更新配置 | PUT /api/admin/config — 更新系统配置 | ✅ |
+| 持久化存储 | 配置保存到 db/system-config.json | ✅ |
+
+**相关文件**:
+- `src/app/api/admin/config/route.ts` — 系统配置 API
+- `db/system-config.json` — 配置持久化文件
+
+---
+
+### 15. 代码模块化 (`src/lib/maritime/`)
 
 | 文件 | 说明 | 状态 |
 |------|------|------|
@@ -207,7 +312,7 @@ Elapsed: 25.2s
 
 ---
 
-### 10. UI 主题
+### 16. UI 主题
 
 | 元素 | 样式 | 状态 |
 |------|------|------|
@@ -277,6 +382,11 @@ src/
         crawl-logs/[id]/route.ts      # 采集日志详情
         scheduler/status/route.ts     # 调度器状态
         scheduler/reload/route.ts     # 调度器重载
+        config/route.ts                # 系统配置 GET/PUT
+        maritime/
+          pipeline/route.ts            # 数据管道执行
+          pipeline/[id]/route.ts       # 管道历史查询
+          parse-chart-cor/route.ts     # NGA 改正通告解析
   components/
     maritime/
       MaritimeMap.tsx                 # Leaflet 地图
@@ -318,8 +428,14 @@ src/
       index.ts                        # Barrel export
 
 mini-services/maritime-agent/
-  index.ts                            # Hono 服务（2025行，15个数据源，4个Parser）
+  index.ts                            # Hono 服务（2900+行，15个数据源，5个Parser）
   package.json                        # Bun + Hono + z-ai-web-dev-sdk
+modules/
+  geo-map/                            # 地图工具库（坐标转换、距离计算）
+  data-crawler/                       # 数据采集引擎（搜索、抓取、PDF提取）
+  geo-pipeline/                       # 数据管道引擎（acquire→store→normalize）
+db/
+  system-config.json                  # 系统配置持久化
 ```
 
 ---
@@ -331,7 +447,7 @@ mini-services/maritime-agent/
 | ESLint | 0 errors, 0 warnings |
 | TypeScript | 严格类型检查（ignoreBuildErrors 用于已知 Bun 类型） |
 | 集成测试 | 15/15 全部通过 |
-| 代码行数 | ~7000+ 行（含前端组件 + API + Parser + Mini-service） |
+| 代码行数 | ~10000+ 行（含前端组件 + API + Parser + Mini-service + 模块） |
 
 ---
 

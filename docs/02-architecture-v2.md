@@ -1,7 +1,7 @@
 # WebGIS 海事地图系统 V2 - 技术架构文档
 
-> **版本**: v2.0  
-> **更新日期**: 2025-07-12  
+> **版本**: v2.1  
+> **更新日期**: 2025-07-13  
 > **状态**: Draft  
 
 ---
@@ -29,15 +29,17 @@
 │  │                    Next.js API Routes                       │  │
 │  │  ┌──────────┐ ┌──────────┐ ┌───────────┐ ┌─────────────┐  │  │
 │  │  │ /api/    │ │ /api/    │ │ /api/     │ │ /api/       │  │  │
-│  │  │ maritime │ │ admin    │ │ auth      │ │ user        │  │  │
-│  │  │ notices  │ │ sources  │ │ login     │ │ profile     │  │  │
-│  │  │ agents   │ │ stats    │ │ register  │ │ regions     │  │  │
-│  │  │ sources  │ │ audit    │ │ session   │ │ export      │  │  │
+│  │  │ maritime │ │ admin    │ │ auth      │ │ maritime    │  │  │
+│  │  │ notices  │ │ sources  │ │ register  │ │ pipeline    │  │  │
+│  │  │ agents   │ │ config   │ │ me        │ │ parse-chart │  │  │
+│  │  │ stats    │ │ users    │ │ nextauth  │ │   -cor      │  │  │
+│  │  │ sources  │ │ crawl-   │ │           │ │             │  │  │
+│  │  │ geojson  │ │   logs   │ │           │ │             │  │  │
 │  │  └────┬─────┘ └────┬─────┘ └─────┬─────┘ └──────┬──────┘  │  │
 │  └───────┼────────────┼─────────────┼───────────────┼─────────┘  │
 │          │            │             │               │             │
 │  ┌───────┴────────────┴─────────────┴───────────────┴─────────┐  │
-│  │                  认证中间件 (Auth Middleware)                │  │
+│  │                  认证 (Auth)                                │  │
 │  │              NextAuth.js CredentialsProvider                │  │
 │  │         JWT Strategy + Session Management                   │  │
 │  └───────┬────────────────────────────────────────────────────┘  │
@@ -56,11 +58,8 @@
 │  │  │ Parser      │──│  │ WebPage   │  │ PDFSource  │  │  │   │
 │  │  │ (接口)      │  │  │ Parser    │  │ Parser     │  │  │   │
 │  │  └──────────────┘  │  ├───────────┤  ├────────────┤  │  │   │
-│  │                    │  │ EchartCn  │  │ NOAAObs    │  │  │   │
-│  │                    │  │ Parser    │  │ Parser     │  │  │   │
-│  │                    │  ├───────────┤  ├────────────┤  │  │   │
-│  │                    │  │ APIRSS    │  │ WebSearch  │  │  │   │
-│  │                    │  │ Parser    │  │ Parser     │  │  │   │
+│  │                    │  │ WebSearch │  │ NGA Chart  │  │  │   │
+│  │                    │  │ Parser    │  │ Cor Parser │  │  │   │
 │  │                    │  └───────────┘  └────────────┘  │  │   │
 │  │                    └──────────────────────────────────┘  │   │
 │  │  ┌──────────────────────────────────────────────────────┐│   │
@@ -75,9 +74,9 @@
 
 | 层级 | 技术 | 版本 | 用途 |
 |------|------|------|------|
-| 前端框架 | Next.js | 16 | App Router, SSR, API Routes |
+| 前端框架 | Next.js | 15 | App Router, SSR, API Routes |
 | UI组件 | shadcn/ui + Tailwind CSS | 4 | 组件库 + 样式系统 |
-| 地图引擎 | Leaflet | latest | 交互式地图 |
+| 地图引擎 | Leaflet | ^1.9.4 | 交互式地图 |
 | 地图瓦片 | ESRI Ocean + OpenSeaMap | - | 航海图底图 + 海图标注 |
 | 状态管理 | React Hooks + Context | - | 轻量级状态管理 |
 | 后端框架 | Next.js API Routes + Hono | - | 主服务 + Agent服务 |
@@ -86,8 +85,6 @@
 | 数据库 | SQLite | - | 当前使用（可迁移PostgreSQL） |
 | 认证 | NextAuth.js | v4 | CredentialsProvider + JWT |
 | AI SDK | z-ai-web-dev-sdk | ^0.0.17 | 搜索/抓取/VLM/LLM |
-| 地图 | Leaflet | ^1.9.4 | 交互式地图 |
-| UI | shadcn/ui + Tailwind CSS | 4 | 组件库 + 样式系统 |
 | 语言 | TypeScript | 5 | 全栈类型安全 |
 
 ### 1.3 端口规划
@@ -107,7 +104,8 @@
 数据源抽象层是 V2 的核心设计，将所有数据源统一为一个 Parser 接口：
 
 ```typescript
-// mini-services/maritime-agent/parsers/types.ts
+// src/lib/parsers/types.ts (主项目 Parser 接口定义)
+// modules/data-crawler/src/types.ts (独立模块 Parser 接口定义)
 
 /**
  * 解析结果中的单条通告数据
@@ -142,7 +140,7 @@ interface SourceConfig {
   country: string;
   organization: string;
   description: string;
-  sourceType: 'web_page' | 'pdf_list' | 'api_rss' | 'echart_cn' | 'noaa' | 'web_search';
+  sourceType: 'web_page' | 'pdf_list' | 'api_rss' | 'echart_cn' | 'noaa' | 'web_search' | 'nga_chart_cor';
   baseUrl: string;
   crawlConfig: Record<string, any>;
   enabled: boolean;
@@ -214,6 +212,10 @@ interface BaseSourceParser {
  * - 公开的海事通告网页
  * - 带有结构化列表的通告页面
  * - 需要 JS 渲染的 SPA 页面
+ * 
+ * 实际文件位置:
+ *   - src/lib/parsers/webpage-parser.ts (主项目)
+ *   - modules/data-crawler/src/parsers/webpage-parser.ts (独立模块)
  */
 class WebPageSourceParser implements BaseSourceParser {
   readonly type = 'web_page';
@@ -257,13 +259,19 @@ class WebPageSourceParser implements BaseSourceParser {
 ```typescript
 /**
  * PDFSourceParser
- * PDF 文件数据源：从PDF列表页发现PDF文件，通过VLM提取结构化数据
+ * PDF 文件数据源：从PDF列表页发现PDF文件，通过混合策略提取结构化数据
  * 
  * 适用场景：
  * - 政府机构发布的PDF格式改正通告
  * - PDF格式的航行警告或安全通报
  * 
- * 流程：列表页抓取 → PDF链接提取 → VLM内容识别 → 结构化数据
+ * 流程：列表页抓取 → PDF链接提取 → 混合文本/VLM提取 → 结构化数据
+ * 
+ * 实际文件位置:
+ *   - src/lib/parsers/pdf-parser.ts (主项目)
+ *   - modules/data-crawler/src/parsers/pdf-parser.ts (独立模块)
+ *   - modules/data-crawler/src/utils/pdf.ts (pdfjs-dist 文本提取)
+ *   - modules/data-crawler/src/utils/hybrid-pdf-extractor.ts (混合提取策略)
  */
 class PDFSourceParser implements BaseSourceParser {
   readonly type = 'pdf_list';
@@ -274,7 +282,8 @@ class PDFSourceParser implements BaseSourceParser {
     //    - 5种 regex 模式匹配PDF链接
     //    - 支持相对URL解析
     // 2. 下载并分析每个PDF (extractPdfContent)
-    //    - 通过 VLM (createVision) 识别PDF内容
+    //    - 优先使用 pdfjs-dist 文本层提取（快速、免费）
+    //    - 文本质量低时通过 VLM (createVision) 识别PDF内容
     //    - 中英文双语提示词
     //    - 提取：标题、编号、日期、海图编号、坐标、内容
     // 3. 地理坐标提取 (extractGeoInfo)
@@ -296,78 +305,69 @@ class PDFSourceParser implements BaseSourceParser {
 }
 ```
 
-#### 2.2.3 APIRSSSourceParser（API/RSS接口）
+#### 2.2.3 WebSearchParser（网络搜索）
 
 ```typescript
 /**
- * APIRSSSourceParser
- * API/RSS 数据源：直接调用API接口或解析RSS Feed
+ * WebSearchParser
+ * 通过 z-ai-web-dev-sdk 的 web_search 功能搜索海事信息
  * 
  * 适用场景：
- * - 提供 REST API 的海事机构
- * - RSS/Atom 格式的通告订阅
- * - 标准化的海事安全信息接口 (如 IHO S-100)
+ * - 无固定数据源的海事信息发现
+ * - 多源聚合搜索
+ * 
+ * 实际文件位置:
+ *   - src/lib/parsers/search-parser.ts (主项目)
+ *   - modules/data-crawler/src/parsers/search-parser.ts (独立模块)
  */
-class APIRSSSourceParser implements BaseSourceParser {
-  readonly type = 'api_rss';
-  readonly supportedTypes = ['api_rss', 'api', 'rss'];
+class WebSearchParser implements BaseSourceParser {
+  readonly type = 'web_search';
+  readonly supportedTypes = ['web_search'];
 
   async parse(config: SourceConfig): Promise<ParseResult> {
-    // 1. 根据 crawlConfig.protocol 调用 API 或解析 RSS
-    // 2. 解析响应数据：
-    //    - JSON API: 按 crawlConfig.responsePath 提取数据
-    //    - RSS/Atom: 解析 XML，提取 entry/item
-    // 3. 字段映射：
-    //    - crawlConfig.fieldMapping: {
-    //        title: "$.title",
-    //        content: "$.description",
-    //        publishedAt: "$.pubDate",
-    //        url: "$.link"
-    //      }
+    // 1. 使用 web_search 搜索相关海事信息
+    // 2. 逐个读取搜索结果页面
+    // 3. 使用 LLM 提取结构化数据
     // 4. 地理坐标提取
     // 5. 返回 ParseResult
   }
 }
 ```
 
-**crawlConfig 配置示例（JSON API）:**
-```json
-{
-  "protocol": "json_api",
-  "endpoint": "https://api.example.com/v1/notices",
-  "method": "GET",
-  "headers": { "Authorization": "Bearer xxx" },
-  "responsePath": "$.data.notices",
-  "fieldMapping": {
-    "title": "$.title",
-    "content": "$.body",
-    "publishedAt": "$.issued_at",
-    "url": "$.source_url"
-  },
-  "pagination": {
-    "type": "page_param",
-    "paramName": "page",
-    "pageSize": 50,
-    "maxPages": 3
+#### 2.2.4 NGA Chart Cor Parser（NGA 海图改正专用）✅ 已实现
+
+```typescript
+/**
+ * NgaChartCorParser
+ * NGA (National Geospatial-Intelligence Agency) 海图改正数据专用解析器
+ * 
+ * 数据源：NGA 海图改正通告 (Chart Corrections)
+ * 
+ * 特点：
+ * - 解析标准化的海图改正文本格式
+ * - 提取海图编号、改正内容、坐标信息
+ * - 支持批量解析多个改正条目
+ * 
+ * 实际文件位置:
+ *   - src/lib/parsers/nga-chart-cor-parser.ts
+ *   - src/lib/parsers/nga-sample-data.ts (示例数据)
+ *   - src/app/api/maritime/parse-chart-cor/route.ts (对应 API 端点)
+ */
+class NgaChartCorParser implements BaseSourceParser {
+  readonly type = 'nga_chart_cor';
+  readonly supportedTypes = ['nga_chart_cor'];
+
+  async parse(config: SourceConfig): Promise<ParseResult> {
+    // 1. 解析 NGA 海图改正文本
+    // 2. 提取海图编号
+    // 3. 提取改正内容描述
+    // 4. 坐标信息提取
+    // 5. 返回 ParseResult
   }
 }
 ```
 
-**crawlConfig 配置示例（RSS）:**
-```json
-{
-  "protocol": "rss",
-  "feedUrl": "https://example.com/notices/rss.xml",
-  "fieldMapping": {
-    "title": "$.title",
-    "content": "$.content",
-    "publishedAt": "$.pubDate",
-    "url": "$.link"
-  }
-}
-```
-
-#### 2.2.4 EchartCnParser（notice.echart.cn 专用）
+#### 2.2.5 EchartCnParser（notice.echart.cn 专用）📋 规划中
 
 ```typescript
 /**
@@ -419,7 +419,7 @@ class EchartCnParser implements BaseSourceParser {
 }
 ```
 
-#### 2.2.5 NOAAObservationsParser（NOAA 专用）
+#### 2.2.6 NOAAObservationsParser（NOAA 专用）📋 规划中
 
 ```typescript
 /**
@@ -464,10 +464,77 @@ class NOAAObservationsParser implements BaseSourceParser {
 }
 ```
 
+#### 2.2.7 APIRSSSourceParser（API/RSS接口）📋 规划中
+
+```typescript
+/**
+ * APIRSSSourceParser
+ * API/RSS 数据源：直接调用API接口或解析RSS Feed
+ * 
+ * 适用场景：
+ * - 提供 REST API 的海事机构
+ * - RSS/Atom 格式的通告订阅
+ * - 标准化的海事安全信息接口 (如 IHO S-100)
+ */
+class APIRSSSourceParser implements BaseSourceParser {
+  readonly type = 'api_rss';
+  readonly supportedTypes = ['api_rss', 'api', 'rss'];
+
+  async parse(config: SourceConfig): Promise<ParseResult> {
+    // 1. 根据 crawlConfig.protocol 调用 API 或解析 RSS
+    // 2. 解析响应数据：
+    //    - JSON API: 按 crawlConfig.responsePath 提取数据
+    //    - RSS/Atom: 解析 XML，提取 entry/item
+    // 3. 字段映射：
+    //    - crawlConfig.fieldMapping
+    // 4. 地理坐标提取
+    // 5. 返回 ParseResult
+  }
+}
+```
+
+**crawlConfig 配置示例（JSON API）:**
+```json
+{
+  "protocol": "json_api",
+  "endpoint": "https://api.example.com/v1/notices",
+  "method": "GET",
+  "headers": { "Authorization": "Bearer xxx" },
+  "responsePath": "$.data.notices",
+  "fieldMapping": {
+    "title": "$.title",
+    "content": "$.body",
+    "publishedAt": "$.issued_at",
+    "url": "$.source_url"
+  },
+  "pagination": {
+    "type": "page_param",
+    "paramName": "page",
+    "pageSize": 50,
+    "maxPages": 3
+  }
+}
+```
+
+**crawlConfig 配置示例（RSS）:**
+```json
+{
+  "protocol": "rss",
+  "feedUrl": "https://example.com/notices/rss.xml",
+  "fieldMapping": {
+    "title": "$.title",
+    "content": "$.content",
+    "publishedAt": "$.pubDate",
+    "url": "$.link"
+  }
+}
+```
+
 ### 2.3 Parser 注册和调度
 
 ```typescript
-// mini-services/maritime-agent/parsers/registry.ts
+// src/lib/parsers/registry.ts (主项目 Parser 注册中心)
+// modules/data-crawler/src/registry.ts (独立模块 Parser 注册中心)
 
 /**
  * Parser 注册中心
@@ -499,11 +566,13 @@ class ParserRegistry {
 
 // 初始化注册
 const registry = new ParserRegistry();
-registry.register(new WebPageSourceParser());
-registry.register(new PDFSourceParser());
-registry.register(new APIRSSSourceParser());
-registry.register(new EchartCnParser());
-registry.register(new NOAAObservationsParser());
+registry.register(new WebPageSourceParser());  // ✅ 已实现
+registry.register(new PDFSourceParser());       // ✅ 已实现 (含 pdfjs-dist 混合策略)
+registry.register(new WebSearchParser());      // ✅ 已实现
+registry.register(new NgaChartCorParser());    // ✅ 已实现
+registry.register(new EchartCnParser());       // 📋 规划中
+registry.register(new NOAAObservationsParser());// 📋 规划中
+registry.register(new APIRSSSourceParser());   // 📋 规划中
 
 export default registry;
 ```
@@ -515,73 +584,72 @@ export default registry;
 ### 3.1 NextAuth.js CredentialsProvider
 
 ```typescript
-// src/app/api/auth/[...nextauth]/route.ts
+// src/lib/auth.ts (实际配置文件)
+// src/app/api/auth/[...nextauth]/route.ts (NextAuth 路由入口)
 
 import NextAuth from 'next-auth';
 import CredentialsProvider from 'next-auth/providers/credentials';
-import { PrismaAdapter } from '@auth/prisma-adapter';
-import bcrypt from 'bcryptjs';
+import { compare } from 'bcryptjs';
+import { db } from '@/lib/db';
 
-export const { handlers, auth, signIn, signOut } = NextAuth({
-  adapter: PrismaAdapter(prisma),
+export const authOptions: NextAuthOptions = {
+  providers: [
+    CredentialsProvider({
+      name: 'credentials',
+      credentials: {
+        email: { label: 'Email', type: 'email' },
+        password: { label: 'Password', type: 'password' },
+      },
+      async authorize(credentials) {
+        // 1. 验证输入（email + password）
+        // 2. 查找用户 (db.user.findUnique)
+        // 3. 检查 isActive 状态
+        // 4. 验证密码 (bcryptjs.compare)
+        // 5. 更新 lastLoginAt
+        // 6. 返回 user 对象 (id, email, name, role, avatar)
+      },
+    }),
+  ],
   session: {
     strategy: 'jwt',
     maxAge: 30 * 24 * 60 * 60, // 30天
   },
   pages: {
-    signIn: '/login',
-    error: '/login',
+    signIn: '/', // 使用首页 LoginDialog 弹窗
   },
-  providers: [
-    CredentialsProvider({
-      name: 'credentials',
-      credentials: {
-        email: { label: '邮箱', type: 'email' },
-        password: { label: '密码', type: 'password' },
-      },
-      async authorize(credentials) {
-        // 1. 验证输入
-        // 2. 查找用户 (prisma.user.findUnique)
-        // 3. 检查账号是否启用
-        // 4. 验证密码 (bcrypt.compare)
-        // 5. 返回 user 对象
-      },
-    }),
-  ],
   callbacks: {
     async jwt({ token, user }) {
       if (user) {
-        token.role = user.role;
         token.id = user.id;
+        token.role = user.role;
+        token.avatar = user.avatar;
       }
       return token;
     },
     async session({ session, token }) {
-      session.user.id = token.id;
-      session.user.role = token.role;
+      if (session.user) {
+        session.user.id = token.id;
+        session.user.role = token.role;
+        session.user.avatar = token.avatar;
+      }
       return session;
     },
   },
-});
-```
-
-### 3.2 认证中间件
-
-```typescript
-// src/middleware.ts
-
-export { default } from 'next-auth/middleware';
-
-export const config = {
-  matcher: [
-    '/admin/:path*',
-    '/api/admin/:path*',
-    '/api/user/:path*',
-    // 公开路由不需要认证：
-    // /, /login, /register, /api/maritime/*, /api/auth/*
-  ],
+  secret: process.env.NEXTAUTH_SECRET,
 };
 ```
+
+### 3.2 认证路由
+
+实际认证相关 API 端点：
+
+| 方法 | 路径 | 说明 | 状态 |
+|------|------|------|------|
+| POST | /api/auth/register | 用户注册 | ✅ 已实现 |
+| GET | /api/auth/me | 获取当前用户信息 | ✅ 已实现 |
+| * | /api/auth/[...nextauth]/* | NextAuth 标准路由 (login, session, logout) | ✅ 已实现 |
+
+> **注意**：项目未使用 `src/middleware.ts` 进行路由级别的认证拦截。当前认证由各 API 路由内部检查 session 完成，前端通过 `SessionProvider` + `LoginDialog` 组件处理登录/登出。
 
 ### 3.3 角色权限矩阵
 
@@ -590,219 +658,255 @@ export const config = {
 | 查看通告地图 | ✅ | ✅ | ✅ | ✅ | ✅ |
 | 搜索通告 | ✅ | ✅ | ✅ | ✅ | ✅ |
 | 导出数据 | ❌ | ✅ | ✅ | ✅ | ✅ |
-| 关注区域管理 | ❌ | ❌ | ✅ | ❌ | ✅ |
+| 关注区域管理 | ❌ | ❌ | ✅ | ❌ | ✅ | 📋 规划中 |
 | 数据源管理 | ❌ | ❌ | ❌ | ✅ | ✅ |
 | 触发采集 | ❌ | ❌ | ❌ | ✅ | ✅ |
 | 审核通告 | ❌ | ❌ | ❌ | ✅ | ✅ |
-| 溯源验证 | ❌ | ❌ | ❌ | ✅ | ✅ |
+| 溯源验证 | ❌ | ❌ | ❌ | ✅ | ✅ | 📋 规划中 |
 | 用户管理 | ❌ | ❌ | ❌ | ❌ | ✅ |
 | 系统配置 | ❌ | ❌ | ❌ | ❌ | ✅ |
 | Agent管理 | ❌ | ❌ | ❌ | ✅ | ✅ |
 
 ---
 
-## 4. 数据库扩展设计
+## 4. 数据库设计
 
-### 4.1 新增模型
+### 4.1 实际数据模型
+
+以下为 `prisma/schema.prisma` 中实际定义的模型：
 
 ```prisma
-// prisma/schema.prisma - V2 新增模型
+// prisma/schema.prisma
 
 // ============ 用户模型 ============
 model User {
   id            String    @id @default(cuid())
-  name          String
   email         String    @unique
-  emailVerified DateTime?
-  password      String?                       // bcrypt hashed
-  image         String?
+  name          String
+  password      String                       // bcrypt hashed
   role          String    @default("navigator") // navigator, fleet_manager, data_admin, sysadmin
-  status        String    @default("active")     // active, disabled
-  
-  // 船舶管理员：关注区域
-  watchAreas    WatchArea[]
-  
-  // 通用：订阅配置
-  subscriptions Subscription[]
-  
-  // 审计日志
-  auditLogs     UserAuditLog[]
-  
+  avatar        String    @default("")
+  isActive      Boolean   @default(true)       // 使用 isActive 替代 status 字段
+  lastLoginAt   DateTime?
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
-  
-  @@index([email])
-  @@index([role])
+
+  notices       MaritimeNotice[]
+  auditLogs     AuditLog[]
 }
 
-model Account {
-  id                String  @id @default(cuid())
-  userId            String
-  type              String  // credentials
-  provider          String  // credentials
-  providerAccountId String
-  refresh_token     String?
-  access_token      String?
-  expires_at        Int?
-  token_type        String?
-  scope             String?
-  id_token          String?
-  
-  user              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
-  
-  @@unique([provider, providerAccountId])
-}
-
-model Session {
-  id           String   @id @default(cuid())
-  sessionToken String   @unique
-  userId       String
-  expires      DateTime
-  
-  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-}
-
-model VerificationToken {
-  identifier String
-  token      String   @unique
-  expires    DateTime
-  
-  @@unique([identifier, token])
-}
-
-// ============ 关注区域模型 ============
-model WatchArea {
-  id            String   @id @default(cuid())
-  userId        String
-  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+// ============ Agent 模型 ============
+model MaritimeAgent {
+  id            String    @id @default(cuid())
   name          String
-  description   String   @default("")
-  
-  // 地理区域（GeoJSON Polygon）
-  geojson       String   // GeoJSON Polygon geometry
-  
-  // 筛选配置
-  noticeTypes   String   @default("[]")  // JSON array: 订阅的通告类型
-  severityMin   String   @default("info") // 最低严重级别
-  
-  // 通知配置
-  notifyMethod  String   @default("none") // none, email, webhook
-  notifyUrl     String   @default("")      // webhook URL
-  
-  enabled       Boolean  @default(true)
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  country       String    @default("")
+  organization  String    @default("")
+  description   String    @default("")
+  sourceType    String    @default("web_search") // web_search, rss, api
+  searchConfig  String    @default("{}")         // JSON: search keywords, regions, etc.
+  status        String    @default("active")     // active, paused, error
+  schedule      String    @default("")           // cron expression or interval
+  lastRunAt     DateTime?
+  lastRunStatus String    @default("")
+  lastRunError  String    @default("")
+  noticeCount   Int       @default(0)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  notices       MaritimeNotice[]
+  auditLogs     AuditLog[]
 }
 
-// ============ 订阅模型 ============
-model Subscription {
-  id            String   @id @default(cuid())
-  userId        String
-  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+// ============ 通告模型 ============
+model MaritimeNotice {
+  id            String    @id @default(cuid())
+  agentId       String
+  agent         MaritimeAgent @relation(fields: [agentId], references: [id])
+  userId        String?
+  user          User?     @relation(fields: [userId], references: [id])
+
+  // Notice Classification
+  noticeType    String    @default("navigational_warning")
+  // Types: navigational_warning, correction_notice, maritime_advisory,
+  //       weather_warning, restricted_area, chart_correction, piracy_warning,
+  //       search_and_rescue, military_exercise, environmental
+
+  title         String
+  summary       String    @default("")
+  content       String    @default("")
+
+  // Source & Traceability
+  sourceUrl     String    @default("")
+  sourceName    String    @default("")
+  referenceId   String    @default("")
+  publishedAt   DateTime?
+  fetchedAt     DateTime  @default(now())
+
+  // Geographic Data (GIS)
+  latitude      Float?
+  longitude     Float?
+  geoType       String    @default("point") // point, polygon, line, area
+  geojson       String    @default("{}")    // Full GeoJSON geometry
+
+  // Region & Classification
+  region        String    @default("")
+  subRegion     String    @default("")
+  seaArea       String    @default("")
+  country       String    @default("")
+
+  // Severity & Status
+  severity      String    @default("advisory") // emergency, warning, advisory, info
+  status        String    @default("active")   // active, expired, superseded, cancelled
+  validFrom     DateTime?
+  validTo       DateTime?
+
+  // Additional Metadata
+  keywords      String    @default("[]")     // JSON array
+  confidence    Float     @default(0.5)      // AI confidence score 0-1
+  isVerified    Boolean   @default(false)    // Manual verification flag
+
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  auditLogs     AuditLog[]
+}
+
+// ============ 数据源模型 ============
+model DataSource {
+  id            String    @id @default(cuid())
   name          String
-  
-  // 订阅条件
-  countries     String   @default("[]")  // JSON array
-  regions       String   @default("[]")  // JSON array
-  noticeTypes   String   @default("[]")  // JSON array
-  severities    String   @default("[]")  // JSON array
-  keywords      String   @default("")    // 逗号分隔
-  
-  // 通知配置
-  notifyMethod  String   @default("none")
-  notifyUrl     String   @default("")
-  frequency     String   @default("immediate") // immediate, daily, weekly
-  
-  enabled       Boolean  @default(true)
-  lastNotifiedAt DateTime?
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  country       String    @default("")
+  region        String    @default("")
+  organization  String    @default("")
+  sourceType    String    @default("web_search") // web_search, pdf_list, api, rss
+  baseUrl       String    @default("")
+  crawlConfig   String    @default("{}")    // JSON: { urls[], keywords[], pdfPattern, listSelector, etc }
+  enabled       Boolean   @default(true)
+  lastCrawlAt   DateTime?
+  noticeCount   Int       @default(0)
+  // Scheduling & crawl execution fields
+  schedule      String    @default("")      // cron expression
+  crawlInterval String    @default("")      // fallback: simple interval like "6h", "30m", "1d"
+  timeoutMs     Int       @default(120000)  // crawl timeout in ms
+  maxItems      Int       @default(50)      // max notices per crawl
+  retryCount    Int       @default(2)       // retry on failure
+  retryDelayMs  Int       @default(30000)   // delay between retries
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
 }
 
-// ============ 用户审计日志 ============
-model UserAuditLog {
-  id        String   @id @default(cuid())
-  userId    String
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  action    String   // login, logout, view_notice, export_data, manage_source, etc.
-  resource  String   @default("") // resource type
-  resourceId String  @default("") // resource ID
-  details   String   @default("{}")
-  ipAddress String   @default("")
-  userAgent String   @default("")
-  
-  createdAt DateTime @default(now())
-  
-  @@index([userId, createdAt])
+// ============ 采集日志模型 ============
+model CrawlLog {
+  id            String    @id @default(cuid())
+  sourceId      String?                          // DataSource ID if from DB source
+  sourceName    String    @default("")           // Source display name
+  sourceType    String    @default("")           // Parser type used
+  status        String    @default("running")     // running, success, failed, timeout
+  noticeCount   Int       @default(0)            // Notices saved in this crawl
+  skippedCount  Int       @default(0)            // Duplicates skipped
+  errorCount    Int       @default(0)            // Errors during crawl
+  errors        String    @default("[]")         // JSON array of error messages
+  parserUsed    String    @default("")           // Parser name (e.g. "EchartCnParser")
+  elapsedMs     Int       @default(0)            // Total time in ms
+  triggeredBy   String    @default("manual")     // manual, scheduled, api
+  startedAt     DateTime  @default(now())
+  finishedAt    DateTime?
+  createdAt     DateTime  @default(now())
+}
+
+// ============ 原始数据源模型 ============
+model RawDataSource {
+  id              String       @id @default(cuid())
+  sourceUrl       String       @default("")           // Original download URL
+  sourceName      String       @default("")           // Display name
+  format          String       @default("text")        // pdf, html, text, json
+  rawContent      String       @default("")           // Raw downloaded content
+  parsedData      String       @default("{}")          // Parsed intermediate data (JSON)
+  normalizedData  String       @default("{}")         // Schema-validated GeoJSON output
+  status          String       @default("pending")     // pending, parsed, normalized, stored, error
+  parserType      String       @default("")           // nga_chart_cor, web_search, pdf_list, etc.
+  fileSize        Int          @default(0)
+  itemCount       Int          @default(0)
+  noticeCount     Int          @default(0)
+  error           String       @default("")
+  pipelineRunId   String?
+  pipelineRun     PipelineRun? @relation(fields: [pipelineRunId], references: [id])
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+}
+
+// ============ 管道运行模型 ============
+model PipelineRun {
+  id            String    @id @default(cuid())
+  sourceName    String    @default("")
+  parserType    String    @default("")
+  status        String    @default("pending")     // pending, acquiring, storing, parsing, normalizing, saving, done, error
+  stage         String    @default("")           // Current pipeline stage name
+  progress      Int       @default(0)             // 0-100 percentage
+  rawCount      Int       @default(0)
+  parsedCount   Int       @default(0)
+  savedCount    Int       @default(0)
+  skippedCount  Int       @default(0)
+  errorCount    Int       @default(0)
+  errors        String    @default("[]")
+  config        String    @default("{}")
+  elapsedMs     Int       @default(0)
+  triggeredBy   String    @default("manual")      // manual, scheduled, api
+  createdAt     DateTime  @default(now())
+  finishedAt    DateTime?
+
+  rawSources    RawDataSource[]
+}
+
+// ============ 审计日志模型 ============
+model AuditLog {
+  id            String   @id @default(cuid())
+  agentId       String?
+  noticeId      String?
+  userId        String?
+  agent         MaritimeAgent? @relation(fields: [agentId], references: [id])
+  notice        MaritimeNotice? @relation(fields: [noticeId], references: [id])
+  user          User? @relation(fields: [userId], references: [id])
+
+  action        String   // created, updated, deleted, fetched, verified, geo_extracted
+  level         String   @default("info") // info, warn, error
+  details       String   @default("{}")
+  metadata      String   @default("{}")
+
+  createdAt     DateTime @default(now())
 }
 ```
 
-### 4.2 现有模型扩展
+### 4.2 规划中的模型
+
+以下模型在 V2 设计文档中规划，但**尚未实现**：
 
 ```prisma
-// DataSource 模型扩展 - V2
-model DataSource {
-  // ... 现有字段保持不变 ...
-  
-  // V2 新增字段
-  sourceType    String    @default("web_search") 
-    // 扩展类型: web_search, web_page, pdf_list, api_rss, echart_cn, noaa
-  
-  crawlConfig   String    @default("{}")
-    // V2 扩展 crawlConfig 结构：
-    // web_page: { listUrl, listSelector, detailSelector, pagination }
-    // pdf_list: { pdfUrlPatterns, maxPdfs, language }
-    // api_rss:  { protocol, endpoint, responsePath, fieldMapping }
-    // echart_cn:{ baseUrl, detailUrlPattern, imageSelector, imageRecognition }
-    // noaa:     { navareas, noticeTypes, recencyDays }
-  
-  lastCrawlStatus String  @default("")   // success, error, partial
-  lastCrawlError  String  @default("")   // 错误详情
-  crawlCount       Int    @default(0)    // 累计采集次数
-  
-  // V2: 关联到创建用户
-  createdById  String?
-  createdBy    User?  @relation("SourceCreator", fields: [createdById], references: [id])
-}
+// 📋 规划中 — 关注区域模型
+// model WatchArea { ... }
 
-// MaritimeNotice 模型扩展 - V2
-model MaritimeNotice {
-  // ... 现有字段保持不变 ...
-  
-  // V2 新增字段
-  verifiedById  String?                  // 审核人
-  verifiedBy    User?  @relation("NoticeVerifier", fields: [verifiedById], references: [id])
-  verifiedAt    DateTime?                // 审核时间
-  verifyNote    String   @default("")    // 审核备注
-  
-  // V2: 关联的数据源
-  sourceId      String?                  // 关联 DataSource
-  source        DataSource? @relation(fields: [sourceId], references: [id])
-  
-  // V2: 去重字段
-  dedupHash     String   @default("")    // 内容哈希，用于去重
-  
-  // V2: 图片URL
-  imageUrls     String   @default("[]")  // JSON array: 通告相关图片URL
-}
+// 📋 规划中 — 订阅模型
+// model Subscription { ... }
 ```
 
-### 4.3 完整 ER 关系图
+> **注意**：V2 文档原设计中包含 `Account`、`Session`、`VerificationToken` 等 NextAuth Prisma Adapter 模型。实际项目中 NextAuth 采用 **JWT 策略**，不使用 Prisma Adapter，因此这些模型不存在于 schema 中。
+
+### 4.3 完整 ER 关系图（实际）
 
 ```
-User ──┬── Account (1:N, NextAuth)
-       ├── Session (1:N, NextAuth)
-       ├── WatchArea (1:N, 关注区域)
-       ├── Subscription (1:N, 订阅配置)
-       ├── UserAuditLog (1:N, 审计日志)
-       ├── DataSource (1:N, 作为创建者)
-       └── MaritimeNotice (1:N, 作为审核者)
+User ──┬── MaritimeNotice (1:N, 作为创建者 userId)
+       └── AuditLog (1:N, 用户操作记录)
 
-DataSource ─── MaritimeNotice (1:N, 作为数据源)
+MaritimeAgent ─── MaritimeNotice (1:N, agent 关联)
+MaritimeAgent ─── AuditLog (1:N, agent 操作记录)
 
-MaritimeAgent ─── MaritimeNotice (1:N, 现有关系)
+MaritimeNotice ─── AuditLog (1:N, 通告操作记录)
 
-MaritimeNotice ─── AuditLog (1:N, 现有关系)
+DataSource        (独立, 不与 MaritimeNotice 直接关联)
+
+CrawlLog         (独立, 通过 sourceId 关联 DataSource)
+
+PipelineRun ─── RawDataSource (1:N, 管道运行包含多个原始数据源)
 ```
 
 ---
@@ -824,21 +928,22 @@ MaritimeNotice ─── AuditLog (1:N, 现有关系)
     ┌──────────────┼──────────────────┬──────────────┐
     │              │                  │              │
 ┌───┴───┐   ┌─────┴─────┐    ┌──────┴──────┐  ┌───┴────┐
-│ web_  │   │  pdf_list │    │  api_rss    │  │ echart │
-│ page  │   │           │    │             │  │ _cn    │
-│ search│   │           │    │             │  │  noaa  │
+│ web_  │   │  pdf_list │    │  web_search │  │  nga   │
+│ page  │   │           │    │             │  │ chart  │
+│       │   │           │    │             │  │  _cor  │
 └───┬───┘   └─────┬─────┘    └──────┬──────┘  └───┬────┘
     │             │                 │             │
     ▼             ▼                 ▼             ▼
 ┌────────┐  ┌──────────┐  ┌──────────────┐  ┌──────────┐
-│ WebPage│  │ PDF      │  │ API/RSS      │  │专用Parser│
-│ Parser │  │ Parser   │  │ Parser       │  │          │
-│        │  │          │  │              │  │          │
-│ page_  │  │ page_    │  │ fetch() API  │  │ 定制逻辑 │
-│ reader │  │ reader   │  │ parse XML/   │  │ +        │
-│  +     │  │  +       │  │ JSON        │  │ VLM图片  │
-│ LLM    │  │ VLM      │  │  +          │  │ 识别     │
-│ extract│  │ extract  │  │ fieldMapping │  │          │
+│ WebPage│  │ PDF      │  │ WebSearch    │  │ NGA Chart│
+│ Parser │  │ Parser   │  │ Parser      │  │ Cor      │
+│ ✅     │  │ ✅ 混合   │  │ ✅          │  │ Parser   │
+│        │  │ 策略     │  │             │  │ ✅       │
+│ page_  │  │ page_    │  │ web_search  │  │ 文本解析 │
+│ reader │  │ reader   │  │ SDK         │  │         │
+│  +     │  │  +       │  │  +          │  │         │
+│ LLM    │  │ pdfjs +  │  │ LLM        │  │         │
+│ extract│  │ VLM回退  │  │ extract     │  │         │
 └───┬────┘  └────┬─────┘  └──────┬──────┘  └────┬─────┘
     │             │               │               │
     └─────────────┴───────────────┴───────────────┘
@@ -857,14 +962,53 @@ MaritimeNotice ─── AuditLog (1:N, 现有关系)
               └───────────────────┘
 ```
 
-### 5.2 VLM 图片识别增强
+### 5.2 Pipeline Engine ✅ 已实现
+
+数据管道引擎是一个独立模块，提供端到端的数据采集、解析、标准化和存储能力。
 
 ```typescript
-// mini-services/maritime-agent/parsers/image-recognizer.ts
+// src/lib/pipeline/engine.ts — 主项目管道引擎
+// modules/geo-pipeline/src/pipeline/engine.ts — 独立模块管道引擎
+
+/**
+ * Pipeline Engine
+ * 多阶段数据处理管道
+ * 
+ * 阶段：
+ * 1. acquiring  — 原始数据获取 (下载/抓取)
+ * 2. storing    — 原始数据存储 (RawDataSource)
+ * 3. parsing    — 数据解析 (Parser)
+ * 4. normalizing — 数据标准化 (GeoJSON schema)
+ * 5. saving     — 结果保存 (MaritimeNotice)
+ * 
+ * 相关文件：
+ *   - src/lib/pipeline/engine.ts       — 管道执行引擎
+ *   - src/lib/pipeline/adapter.ts      — Prisma 数据适配器
+ *   - src/lib/pipeline/geojson-schema.ts — GeoJSON 标准化 schema
+ *   - modules/geo-pipeline/src/pipeline/types.ts     — 类型定义
+ *   - modules/geo-pipeline/src/pipeline/stages.ts     — 阶段定义
+ *   - modules/geo-pipeline/src/pipeline/adapters/     — 适配器
+ *   - modules/geo-pipeline/src/geojson/               — GeoJSON 工具集
+ */
+```
+
+### 5.3 VLM 图片识别增强
+
+```typescript
+// VLM 图片识别能力通过 z-ai-web-dev-sdk 集成
+// 在 PDFSourceParser 和 EchartCnParser 中使用
 
 /**
  * 图片识别模块
  * 用于解析海图改正示意图、卫星图像等
+ * 
+ * 注意：实际实现中，PDF 解析采用混合策略：
+ * 1. 优先使用 pdfjs-dist 文本层提取（快速、免费）
+ * 2. 文本质量低时渲染首页为图片 → 调用 VLM 回退
+ * 
+ * 混合提取工具位置：
+ *   - modules/data-crawler/src/utils/pdf.ts
+ *   - modules/data-crawler/src/utils/hybrid-pdf-extractor.ts
  */
 async function recognizeMaritimeImage(imageUrl: string, context: string): Promise<{
   description: string;
@@ -876,46 +1020,15 @@ async function recognizeMaritimeImage(imageUrl: string, context: string): Promis
 }> {
   const zai = await getZAI();
   
-  const prompt = `你是一个海事海图分析专家。请分析这张海图改正示意图。
-
-上下文信息：${context}
-
-请返回以下JSON格式（不要markdown）：
-{
-  "description": "图片内容的详细描述",
-  "chartNumbers": ["受影响的海图编号"],
-  "coordinates": [{"lat": 纬度, "lng": 经度}],
-  "affectedArea": "受影响海域名称",
-  "correctionType": "add/delete/modify",
-  "confidence": 0.0-1.0的置信度
-}
-
-注意：
-1. 如果图片中包含经纬度坐标，请精确提取
-2. 海图编号通常为4-5位数字（如1234, CN12345）
-3. correctionType: add=新增, delete=删除, modify=修改`;
-
-  const response = await zai.chat.completions.createVision({
-    messages: [
-      {
-        role: 'user',
-        content: [
-          { type: 'text', text: prompt },
-          { type: 'image_url', image_url: { url: imageUrl } }
-        ]
-      }
-    ],
-    thinking: { type: 'disabled' }
-  });
-
-  // 解析并返回结果
+  // 使用 VLM 分析图片内容...
 }
 ```
 
-### 5.3 去重机制
+### 5.4 去重机制
 
 ```typescript
-// mini-services/maritime-agent/utils/dedup.ts
+// 去重逻辑在管道引擎和各 Parser 中实现
+// 基于 referenceId + sourceName + publishedAt + title 生成去重哈希
 
 /**
  * 通告去重
@@ -935,64 +1048,182 @@ function generateDedupHash(notice: ParsedNotice): string {
 
 ---
 
-## 6. 目录结构规划
+## 6. 目录结构（实际）
 
 ```
 src/
 ├── app/
-│   ├── (auth)/                    # 认证相关页面
-│   │   ├── login/page.tsx
-│   │   └── register/page.tsx
-│   ├── (main)/                    # 主要页面
-│   │   ├── page.tsx               # 地图主页面
-│   │   └── layout.tsx
-│   ├── admin/                     # 管理后台
-│   │   ├── page.tsx               # 管理仪表盘
-│   │   ├── sources/page.tsx       # 数据源管理
-│   │   ├── notices/page.tsx       # 通告审核
-│   │   ├── users/page.tsx         # 用户管理
-│   │   └── settings/page.tsx      # 系统设置
-│   ├── api/
-│   │   ├── auth/[...nextauth]/    # NextAuth 路由
-│   │   ├── maritime/              # 现有海事API
-│   │   ├── admin/                 # 现有管理API (扩展)
-│   │   ├── user/                  # 新增用户API
-│   │   └── sources/               # 新增数据源API
-│   └── globals.css
+│   ├── page.tsx                    # 🗺️ 地图首页 (Leaflet + 通告面板)
+│   ├── collect/page.tsx            # 📥 采集页面 (数据采集管理)
+│   ├── admin/page.tsx              # ⚙️ 管理后台 (数据源/审核/用户/配置)
+│   ├── layout.tsx                  # 根布局
+│   ├── globals.css                 # 全局样式
+│   └── api/
+│       ├── route.ts                # API 健康检查
+│       ├── auth/
+│       │   ├── [...nextauth]/route.ts  # NextAuth 标准路由
+│       │   ├── register/route.ts       # 用户注册
+│       │   └── me/route.ts             # 当前用户信息
+│       ├── maritime/
+│       │   ├── notices/
+│       │   │   ├── route.ts            # 通告列表
+│       │   │   ├── [id]/route.ts       # 通告详情/编辑/删除
+│       │   │   ├── [id]/verify/route.ts # 通告审核
+│       │   │   ├── batch/route.ts      # 批量操作
+│       │   │   ├── geojson/route.ts    # GeoJSON 数据
+│       │   │   └── export/
+│       │   │       ├── csv/route.ts    # CSV 导出
+│       │   │       └── geojson/route.ts # GeoJSON 导出
+│       │   ├── agents/
+│       │   │   ├── route.ts            # Agent 列表/创建
+│       │   │   ├── [id]/route.ts       # Agent 详情/删除
+│       │   │   └── [id]/run/route.ts   # 运行 Agent
+│       │   ├── sources/route.ts        # 数据源列表
+│       │   ├── stats/route.ts          # 统计数据
+│       │   ├── parse-chart-cor/route.ts # NGA 海图改正解析
+│       │   ├── pipeline/
+│       │   │   ├── route.ts            # 管道列表/创建
+│       │   │   └── [id]/route.ts       # 管道详情
+│       │   └── run-predefined/route.ts # 预定义采集任务
+│       └── admin/
+│           ├── stats/route.ts          # 管理统计
+│           ├── config/route.ts         # 系统配置 (GET/PUT)
+│           ├── sources/
+│           │   ├── route.ts            # 数据源 CRUD
+│           │   └── [id]/route.ts       # 单个数据源 CRUD
+│           ├── users/
+│           │   ├── route.ts            # 用户列表
+│           │   └── [id]/route.ts       # 用户详情/更新
+│           ├── crawl-logs/
+│           │   ├── route.ts            # 采集日志列表/清空
+│           │   └── [id]/route.ts       # 日志详情
+│           ├── notices/
+│           │   ├── review/route.ts     # 审核列表
+│           │   ├── [id]/verify/route.ts # 单个审核
+│           │   └── review/batch/route.ts # 批量审核
+│           ├── parse/route.ts          # 数据解析 (GET/POST)
+│           ├── run/[id]/route.ts       # 触发采集
+│           ├── countries/route.ts      # 国家列表
+│           ├── regions/route.ts        # 区域列表
+│           └── scheduler/
+│               ├── status/route.ts     # 调度器状态
+│               └── reload/route.ts     # 重新加载调度器
 ├── components/
-│   ├── maritime/                  # 现有海事组件
-│   ├── auth/                      # 认证组件
-│   │   ├── LoginForm.tsx
-│   │   └── RegisterForm.tsx
-│   └── admin/                     # 管理后台组件
-│       ├── DataSourceManager.tsx
-│       ├── NoticeReviewer.tsx
-│       ├── UserManager.tsx
-│       └── SystemMonitor.tsx
+│   ├── ui/                          # shadcn/ui 基础组件
+│   ├── maritime/                    # 海事业务组件
+│   │   ├── MaritimeMap.tsx          # 地图容器
+│   │   ├── NoticeListPanel.tsx      # 通告列表面板
+│   │   ├── NoticeDetailPanel.tsx    # 通告详情面板
+│   │   ├── NoticeFilters.tsx        # 通告筛选器
+│   │   ├── AgentPanel.tsx           # Agent 管理面板
+│   │   ├── AdminPanel.tsx           # 管理后台面板
+│   │   ├── PipelinePanel.tsx        # 管道监控面板
+│   │   ├── CollectSidebar.tsx       # 采集页面侧边栏
+│   │   ├── AppHeader.tsx            # 顶部导航
+│   │   ├── LayerPanel.tsx           # 地图图层控制
+│   │   ├── MapToolbar.tsx           # 地图工具栏
+│   │   ├── MapLegend.tsx            # 地图图例
+│   │   ├── StatsBar.tsx             # 统计信息栏
+│   │   ├── ParsePreview.tsx         # 解析预览
+│   │   ├── StageDetailPanel.tsx     # 管道阶段详情
+│   │   ├── AddAgentDialog.tsx       # 添加 Agent 对话框
+│   │   ├── AgentStatusBadge.tsx     # Agent 状态徽章
+│   │   └── types.ts                 # 组件类型
+│   └── auth/                        # 认证组件
+│       ├── LoginDialog.tsx          # 登录弹窗
+│       └── SessionProvider.tsx      # Session 上下文
 ├── lib/
-│   ├── maritime/                  # 现有共享模块
-│   ├── auth.ts                    # NextAuth 配置
-│   └── permissions.ts             # 权限检查工具
-├── middleware.ts                  # 认证中间件
-└── types/
+│   ├── db.ts                        # Prisma 数据库客户端
+│   ├── auth.ts                      # NextAuth 配置
+│   ├── seed.ts                      # 数据库种子脚本
+│   ├── utils.ts                     # 通用工具函数
+│   ├── maritime/                    # 海事共享模块
+│   │   ├── constants.ts             # 常量定义
+│   │   ├── api-client.ts            # API 客户端
+│   │   ├── utils.ts                 # 海事工具
+│   │   └── index.ts
+│   ├── parsers/                     # 📦 Parser 实现 (主项目)
+│   │   ├── types.ts                 # 接口定义
+│   │   ├── base-parser.ts           # 基础 Parser 抽象类
+│   │   ├── registry.ts              # Parser 注册中心
+│   │   ├── webpage-parser.ts        # 通用网页 Parser
+│   │   ├── pdf-parser.ts            # PDF Parser
+│   │   ├── search-parser.ts         # 网络搜索 Parser
+│   │   ├── nga-chart-cor-parser.ts  # NGA 海图改正 Parser
+│   │   ├── nga-sample-data.ts       # NGA 示例数据
+│   │   └── index.ts
+│   └── pipeline/                    # 📦 Pipeline 引擎 (主项目)
+│       ├── engine.ts                # 管道执行引擎
+│       ├── adapter.ts               # Prisma 数据适配器
+│       └── geojson-schema.ts        # GeoJSON 标准化 schema
 
-mini-services/maritime-agent/
-├── index.ts                       # 现有入口
-├── parsers/                       # 新增：数据源解析器
-│   ├── types.ts                   # 接口定义
-│   ├── registry.ts                # Parser注册中心
-│   ├── web-page-parser.ts         # 通用网页Parser
-│   ├── pdf-source-parser.ts       # PDF Parser (从index.ts提取)
-│   ├── api-rss-parser.ts          # API/RSS Parser
-│   ├── echart-cn-parser.ts        # notice.echart.cn 专用
-│   ├── noaa-parser.ts             # NOAA 专用
-│   └── web-search-parser.ts       # Web Search Parser (现有逻辑)
-├── utils/
-│   ├── dedup.ts                   # 去重工具
-│   ├── geo-extractor.ts           # GIS坐标提取 (从index.ts提取)
-│   ├── classifier.ts              # 通告分类器 (从index.ts提取)
-│   └── image-recognizer.ts        # VLM图片识别
-└── package.json
+modules/
+├── geo-map/                         # 🗺️ 独立地图模块
+│   ├── src/
+│   │   ├── components/
+│   │   │   ├── GeoMap.tsx           # Leaflet 地图组件
+│   │   │   ├── MapToolbar.tsx       # 地图工具栏
+│   │   │   ├── TileLayerPresets.tsx # 瓦片图层预设
+│   │   │   └── MapLegend.tsx        # 图例组件
+│   │   ├── hooks/
+│   │   │   └── useMapResize.ts      # 地图自适应 Hook
+│   │   ├── utils/
+│   │   │   ├── cn.ts                # 样式工具
+│   │   │   ├── center.ts            # 地图中心计算
+│   │   │   ├── clustering.ts        # 点聚合算法
+│   │   │   └── geo.ts               # 地理计算工具
+│   │   ├── types.ts
+│   │   └── index.ts
+│   ├── package.json
+│   └── tsconfig.json
+│
+├── data-crawler/                    # 🕷️ 独立数据采集模块
+│   ├── src/
+│   │   ├── parsers/
+│   │   │   ├── webpage-parser.ts    # 通用网页 Parser
+│   │   │   ├── pdf-parser.ts        # PDF Parser
+│   │   │   ├── search-parser.ts     # 网络搜索 Parser
+│   │   │   └── index.ts
+│   │   ├── utils/
+│   │   │   ├── pdf.ts               # pdfjs-dist 文本提取
+│   │   │   ├── hybrid-pdf-extractor.ts # 混合 PDF 提取策略
+│   │   │   ├── http.ts              # HTTP 请求工具
+│   │   │   ├── html.ts              # HTML 解析工具
+│   │   │   ├── geo.ts               # 地理坐标提取
+│   │   │   └── canvas.d.ts          # @napi-rs/canvas 类型声明
+│   │   ├── base-parser.ts           # 基础 Parser 抽象类
+│   │   ├── registry.ts              # Parser 注册中心
+│   │   ├── types.ts                 # 接口定义
+│   │   └── index.ts
+│   ├── package.json
+│   └── tsconfig.json
+│
+└── geo-pipeline/                    # ⚙️ 独立管道模块
+    ├── src/
+    │   ├── pipeline/
+    │   │   ├── engine.ts            # 管道执行引擎
+    │   │   ├── types.ts             # 类型定义
+    │   │   ├── stages.ts            # 阶段定义
+    │   │   ├── index.ts
+    │   │   └── adapters/
+    │   │       └── prisma-adapter.ts # Prisma 数据适配器
+    │   ├── geojson/
+    │   │   ├── types.ts             # GeoJSON 类型
+    │   │   ├── builders.ts          # GeoJSON 构建器
+    │   │   ├── validators.ts        # GeoJSON 验证器
+    │   │   └── index.ts
+    │   └── index.ts
+    ├── package.json
+    └── tsconfig.json
+
+mini-services/
+└── maritime-agent/                  # 🤖 Agent 微服务 (Hono + Bun)
+    ├── index.ts                     # 服务入口
+    ├── prisma.ts                    # Prisma 客户端
+    ├── test-server.ts               # 测试服务器
+    ├── start.sh                     # 启动脚本
+    ├── package.json
+    └── bun.lock
 ```
 
 ---
@@ -1063,7 +1294,7 @@ mini-services/maritime-agent/
 | 会话层 | CSRF Protection | NextAuth 内置 CSRF 防护 |
 | 日志层 | Audit Trail | 关键操作审计日志 |
 
-### 8.2 API Rate Limiting
+### 8.2 API Rate Limiting 📋 规划中
 
 | 接口类别 | 限制 | 说明 |
 |---------|------|------|

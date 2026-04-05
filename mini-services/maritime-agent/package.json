@@ -7,8 +7,9 @@
     "start": "bun index.ts"
   },
   "dependencies": {
-    "z-ai-web-dev-sdk": "^0.0.17",
+    "@prisma/client": "^6.19.2",
     "hono": "^4.7.0",
-    "@prisma/client": "^6.19.2"
+    "pdfjs-dist": "^5.6.205",
+    "z-ai-web-dev-sdk": "^0.0.17"
   }
 }

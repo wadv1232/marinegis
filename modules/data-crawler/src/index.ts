@@ -61,6 +61,22 @@ export {
   haversineDistance,
 } from './utils/geo';
 
+// ─── PDF Utilities ──────────────────────────────────────────────
+export {
+  extractTextFromPdf,
+  renderPdfPageToImage,
+  getPdfInfo,
+} from './utils/pdf';
+export type { PdfTextResult, PdfProgressCallback } from './utils/pdf';
+
+export {
+  extractPdfContentHybrid,
+} from './utils/hybrid-pdf-extractor';
+export type {
+  HybridPdfResult,
+  HybridPdfOptions,
+} from './utils/hybrid-pdf-extractor';
+
 // ─── Auto-Registration ──────────────────────────────────────────
 // Register all built-in parsers with the global registry.
 // This runs once at module import time.
