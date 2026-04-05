@@ -1,0 +1,19 @@
+{
+  "name": "@marinegis/geo-map",
+  "version": "1.0.0",
+  "description": "Reusable Leaflet map display and overlay components for geospatial data visualization",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "peerDependencies": {
+    "react": ">=18",
+    "react-dom": ">=18",
+    "leaflet": ">=1.9"
+  },
+  "devDependencies": {
+    "@types/leaflet": "^1.9.21",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "typescript": "^5"
+  },
+  "license": "MIT"
+}
