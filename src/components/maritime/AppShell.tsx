@@ -260,7 +260,7 @@ export function AppShell({
       {/* ══════════════════════════════════════════════════════
           View Container
           ══════════════════════════════════════════════════════ */}
-      <main className="flex-1 min-h-0 relative">{children}</main>
+      <main className="flex-1 min-h-0 relative flex flex-col">{children}</main>
 
       {/* ══════════════════════════════════════════════════════
           Desktop Footer Status Bar
