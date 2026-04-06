@@ -15,7 +15,7 @@ import {
   AlertTriangle,
   FileText,
   CheckCheck,
-  XMark,
+  X,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -275,7 +275,7 @@ export default function ReviewView() {
           </div>
           <div className="bg-[#0f2744] border border-slate-700/40 rounded-xl p-4 border-l-4 border-l-red-500">
             <div className="flex items-center gap-2 mb-1">
-              <XMark className="h-4 w-4 text-red-400" />
+              <X className="h-4 w-4 text-red-400" />
               <span className="text-xs text-slate-400">已驳回</span>
             </div>
             <div className="text-2xl font-bold text-slate-100">{rejectedCount}</div>
@@ -497,7 +497,7 @@ export default function ReviewView() {
                       onClick={() => setSelectedNotice(null)}
                       className="h-8 w-8 text-slate-400 hover:text-slate-200 hover:bg-slate-700/40 rounded-lg shrink-0"
                     >
-                      <XMark className="h-4 w-4" />
+                      <X className="h-4 w-4" />
                     </Button>
                   </div>
 
