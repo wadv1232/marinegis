@@ -2,15 +2,38 @@
 
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import dynamic from 'next/dynamic';
-import { Anchor, Compass, PanelLeftClose, PanelLeft } from 'lucide-react';
+import { PanelLeftClose, PanelLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { AppHeader } from '@/components/maritime/AppHeader';
+import { AppShell } from '@/components/maritime/AppShell';
+import type { ViewKey } from '@/components/maritime/AppShell';
 import { LayerPanel } from '@/components/maritime/LayerPanel';
 import { MapToolbar } from '@/components/maritime/MapToolbar';
 import { NoticeListPanel } from '@/components/maritime/NoticeListPanel';
 import { NoticeDetailPanel } from '@/components/maritime/NoticeDetailPanel';
 import { MaritimeNotice } from '@/components/maritime/types';
 import type { MapControls } from '@/components/maritime/MaritimeMap';
+
+// Lazy-loaded view components (code splitting)
+const NoticesView = dynamic(
+  () => import('@/components/maritime/views/NoticesView').then((m) => ({ default: m.default })),
+  { ssr: false },
+);
+const PipelineView = dynamic(
+  () => import('@/components/maritime/views/PipelineView').then((m) => ({ default: m.default })),
+  { ssr: false },
+);
+const SourcesView = dynamic(
+  () => import('@/components/maritime/views/SourcesView').then((m) => ({ default: m.default })),
+  { ssr: false },
+);
+const ReviewView = dynamic(
+  () => import('@/components/maritime/views/ReviewView').then((m) => ({ default: m.default })),
+  { ssr: false },
+);
+const SystemView = dynamic(
+  () => import('@/components/maritime/views/SystemView').then((m) => ({ default: m.default })),
+  { ssr: false },
+);
 
 // Dynamic import for MaritimeMap to avoid SSR issues with Leaflet
 const MaritimeMap = dynamic(
@@ -29,7 +52,37 @@ function MapLoadingSkeleton() {
   );
 }
 
+// ── View routing helper ──────────────────────────────────────
+
+function ViewRouter({
+  activeView,
+  onSwitchToMap,
+}: {
+  activeView: ViewKey;
+  onSwitchToMap: (noticeId: string) => void;
+}) {
+  switch (activeView) {
+    case 'notices':
+      return <NoticesView onLocateOnMap={onSwitchToMap} />;
+    case 'pipeline':
+      return <PipelineView />;
+    case 'sources':
+      return <SourcesView />;
+    case 'review':
+      return <ReviewView />;
+    case 'system':
+      return <SystemView />;
+    default:
+      return null;
+  }
+}
+
+// ── Main Page Component ──────────────────────────────────────
+
 export default function Home() {
+  // ── View Routing State ─────────────────────────────────────
+  const [activeView, setActiveView] = useState<ViewKey>('map');
+
   // ── Core State ──────────────────────────────────────────────
   const [notices, setNotices] = useState<MaritimeNotice[]>([]);
   const [selectedNoticeId, setSelectedNoticeId] = useState<string | null>(null);
@@ -151,6 +204,14 @@ export default function Home() {
     }
   }, []);
 
+  // Switch from another view back to map view with a selected notice
+  const handleSwitchToMap = useCallback((noticeId: string) => {
+    setSelectedNoticeId(noticeId);
+    setShowNoticePanel(true);
+    setActiveView('map');
+    setRefreshKey((k) => k + 1);
+  }, []);
+
   const handleCloseDetail = useCallback(() => {
     setSelectedNoticeId(null);
   }, []);
@@ -197,81 +258,91 @@ export default function Home() {
     mapControlsRef.current = controls;
   }, []);
 
-  // ── Render ──────────────────────────────────────────────────
-  return (
-    <div className="flex flex-col h-screen bg-[#0a1929] text-slate-100 overflow-hidden">
-      {/* ── Header ─────────────────────────────────────────── */}
-      <AppHeader
-        totalNotices={stats.totalNotices}
-        emergencyCount={stats.emergencyCount}
-        isLoading={isLoading}
-        onSearch={setSearchQuery}
-        onRefresh={handleRefresh}
-      />
+  // ── Map View Content (preserves all existing functionality) ──
+  const mapViewContent = (
+    <div className="flex-1 flex min-h-0">
+      {/* ── Left Layer Panel ────────────────────────────── */}
+      <div
+        className={`transition-all duration-300 ease-in-out overflow-hidden ${
+          showLayerPanel ? 'w-[300px]' : 'w-0'
+        }`}
+      >
+        <LayerPanel
+          visibleLayers={visibleLayers}
+          onToggleLayer={handleToggleLayer}
+          notices={notices}
+        />
+      </div>
 
-      {/* ── Main Content Area ──────────────────────────────── */}
-      <div className="flex-1 flex min-h-0">
-        {/* ── Left Layer Panel ────────────────────────────── */}
-        <div
-          className={`transition-all duration-300 ease-in-out overflow-hidden ${
-            showLayerPanel ? 'w-[300px]' : 'w-0'
-          }`}
-        >
-          <LayerPanel
-            visibleLayers={visibleLayers}
-            onToggleLayer={handleToggleLayer}
-            notices={notices}
-          />
+      {/* ── Map Area ────────────────────────────────────── */}
+      <div className="flex-1 relative min-w-0 h-full">
+        <MaritimeMap
+          notices={mapNotices}
+          selectedNoticeId={selectedNoticeId}
+          onSelectNotice={handleSelectNotice}
+          onMapControls={handleMapControls}
+        />
+
+        {/* ── Layer Panel Toggle (floating, left edge) ──── */}
+        <div className="absolute top-3 left-3 z-[1000]">
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={toggleLayerPanel}
+            className={`h-9 w-9 rounded-lg shadow-md backdrop-blur-sm transition-all ${
+              showLayerPanel
+                ? 'bg-slate-900/90 border border-slate-700/50 text-cyan-400 hover:bg-slate-800'
+                : 'bg-slate-900/90 border border-slate-700/50 text-slate-400 hover:text-slate-200 hover:bg-slate-800'
+            }`}
+          >
+            {showLayerPanel ? (
+              <PanelLeftClose className="h-4 w-4" />
+            ) : (
+              <PanelLeft className="h-4 w-4" />
+            )}
+          </Button>
         </div>
 
-        {/* ── Map Area ────────────────────────────────────── */}
-        <div className="flex-1 relative min-w-0 h-full">
-          <MaritimeMap
-            notices={mapNotices}
+        {/* ── Right Toolbar ──────────────────────────────── */}
+        <div className="absolute top-3 right-3 z-[1000]">
+          <MapToolbar
+            layersVisible={showLayerPanel}
+            noticesVisible={showNoticePanel}
+            isFullscreen={false}
+            onToggleLayers={toggleLayerPanel}
+            onToggleNotices={toggleNoticePanel}
+            onZoomIn={handleZoomIn}
+            onZoomOut={handleZoomOut}
+            onResetView={handleResetView}
+            onFullscreen={handleFullscreen}
+          />
+        </div>
+      </div>
+
+      {/* ── Notice List Panel (slide-out from right) ─────── */}
+      {showNoticePanel && (
+        <div className="w-[380px] shrink-0 relative hidden md:block">
+          <NoticeListPanel
+            notices={searchFilteredNotices}
             selectedNoticeId={selectedNoticeId}
             onSelectNotice={handleSelectNotice}
-            onMapControls={handleMapControls}
+            isLoading={isLoading}
           />
-
-          {/* ── Layer Panel Toggle (floating, left edge) ──── */}
-          <div className="absolute top-3 left-3 z-[1000]">
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={toggleLayerPanel}
-              className={`h-9 w-9 rounded-lg shadow-md backdrop-blur-sm transition-all ${
-                showLayerPanel
-                  ? 'bg-slate-900/90 border border-slate-700/50 text-cyan-400 hover:bg-slate-800'
-                  : 'bg-slate-900/90 border border-slate-700/50 text-slate-400 hover:text-slate-200 hover:bg-slate-800'
-              }`}
-            >
-              {showLayerPanel ? (
-                <PanelLeftClose className="h-4 w-4" />
-              ) : (
-                <PanelLeft className="h-4 w-4" />
-              )}
-            </Button>
-          </div>
-
-          {/* ── Right Toolbar ──────────────────────────────── */}
-          <div className="absolute top-3 right-3 z-[1000]">
-            <MapToolbar
-              layersVisible={showLayerPanel}
-              noticesVisible={showNoticePanel}
-              isFullscreen={false}
-              onToggleLayers={toggleLayerPanel}
-              onToggleNotices={toggleNoticePanel}
-              onZoomIn={handleZoomIn}
-              onZoomOut={handleZoomOut}
-              onResetView={handleResetView}
-              onFullscreen={handleFullscreen}
-            />
-          </div>
+          <NoticeDetailPanel
+            noticeId={selectedNoticeId}
+            onClose={handleCloseDetail}
+            onLocateOnMap={handleLocateOnMap}
+          />
         </div>
+      )}
 
-        {/* ── Notice List Panel (slide-out from right) ─────── */}
-        {showNoticePanel && (
-          <div className="w-[380px] shrink-0 relative hidden md:block">
+      {/* ── Mobile Notice Panel (overlay) ───────────────── */}
+      {showNoticePanel && (
+        <div className="fixed inset-0 z-30 md:hidden bg-black/50" onClick={() => setShowNoticePanel(false)}>
+          <div
+            className="absolute right-0 top-0 bottom-0 w-[90vw] max-w-[380px]"
+            onClick={(e) => e.stopPropagation()}
+          >
             <NoticeListPanel
               notices={searchFilteredNotices}
               selectedNoticeId={selectedNoticeId}
@@ -284,53 +355,30 @@ export default function Home() {
               onLocateOnMap={handleLocateOnMap}
             />
           </div>
-        )}
-
-        {/* ── Mobile Notice Panel (overlay) ───────────────── */}
-        {showNoticePanel && (
-          <div className="fixed inset-0 z-30 md:hidden bg-black/50" onClick={() => setShowNoticePanel(false)}>
-            <div
-              className="absolute right-0 top-0 bottom-0 w-[90vw] max-w-[380px]"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <NoticeListPanel
-                notices={searchFilteredNotices}
-                selectedNoticeId={selectedNoticeId}
-                onSelectNotice={handleSelectNotice}
-                isLoading={isLoading}
-              />
-              <NoticeDetailPanel
-                noticeId={selectedNoticeId}
-                onClose={handleCloseDetail}
-                onLocateOnMap={handleLocateOnMap}
-              />
-            </div>
-          </div>
-        )}
-      </div>
-
-      {/* ── Footer ─────────────────────────────────────────── */}
-      <footer
-        className="h-8 shrink-0 flex items-center justify-between px-4 border-t border-slate-800/80 text-[10px] text-slate-500"
-        style={{
-          background: 'linear-gradient(135deg, #0c4a6e 0%, #0e7490 100%)',
-          borderTopColor: 'rgba(14, 116, 144, 0.3)',
-        }}
-      >
-        <div className="flex items-center gap-3">
-          <span className="flex items-center gap-1 text-cyan-200/40">
-            <Anchor className="h-3 w-3" />
-            Maritime GIS
-          </span>
-          <span className="text-cyan-200/20">|</span>
-          <span className="text-cyan-200/40">WebGIS 海事地图系统</span>
         </div>
-        <div className="flex items-center gap-1 text-cyan-200/40">
-          <Compass className="h-3 w-3" />
-          <span>数据来源可溯源</span>
-          <span className="ml-2 text-cyan-200/25">v1.0</span>
-        </div>
-      </footer>
+      )}
     </div>
+  );
+
+  // ── Render active view content ────────────────────────────
+  const viewContent = activeView === 'map' ? (
+    mapViewContent
+  ) : (
+    <ViewRouter activeView={activeView} onSwitchToMap={handleSwitchToMap} />
+  );
+
+  // ── Render ──────────────────────────────────────────────────
+  return (
+    <AppShell
+      activeView={activeView}
+      onViewChange={setActiveView}
+      totalNotices={stats.totalNotices}
+      emergencyCount={stats.emergencyCount}
+      searchQuery={searchQuery}
+      onSearchChange={setSearchQuery}
+      onRefresh={handleRefresh}
+    >
+      {viewContent}
+    </AppShell>
   );
 }
