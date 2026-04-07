@@ -1,8 +1,10 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
+import dynamic from 'next/dynamic';
 import {
   Database,
+  Globe,
   Globe2,
   Play,
   Pencil,
@@ -19,6 +21,11 @@ import {
   Zap,
   AlertTriangle,
 } from 'lucide-react';
+
+const MaritimeMiniMap = dynamic(
+  () => import('@/components/maritime/MaritimeMiniMap').then((m) => ({ default: m.default })),
+  { ssr: false },
+);
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
@@ -142,6 +149,49 @@ function getSourceTypeIcon(type: string) {
       return <Search className="h-4 w-4 text-slate-400" />;
   }
 }
+
+// --- Country coordinates for map --------------------------------
+const COUNTRY_COORDS: Record<string, [number, number]> = {
+  '中国': [35, 105],
+  '日本': [36, 138],
+  '韩国': [36, 128],
+  '新加坡': [1.35, 103.8],
+  '马来西亚': [4, 102],
+  '印度尼西亚': [-2, 118],
+  '菲律宾': [13, 122],
+  '越南': [16, 108],
+  '泰国': [15, 101],
+  '印度': [20, 79],
+  '斯里兰卡': [7.8, 80.7],
+  '孟加拉国': [24, 90],
+  '巴基斯坦': [30, 69],
+  '伊朗': [32, 53],
+  '沙特阿拉伯': [24, 45],
+  '阿联酋': [24, 54],
+  '阿曼': [21, 57],
+  '埃及': [27, 30],
+  '土耳其': [39, 35],
+  '希腊': [39, 22],
+  '意大利': [42, 12],
+  '法国': [46, 2],
+  '英国': [54, -2],
+  '荷兰': [52, 5],
+  '德国': [51, 10],
+  '西班牙': [40, -4],
+  '美国': [39, -98],
+  '加拿大': [56, -106],
+  '巴西': [-14, -51],
+  '澳大利亚': [-25, 134],
+  '新西兰': [-41, 174],
+  '南非': [-29, 25],
+  '尼日利亚': [10, 8],
+  '肯尼亚': [0, 38],
+  '坦桑尼亚': [-6, 35],
+  '莫桑比克': [-19, 35],
+  '国际组织': [20, 0],
+  'European Union': [50, 10],
+  'International': [20, 0],
+};
 
 // --- Main Component --------------------------------------------
 export default function SourcesView() {
@@ -369,6 +419,35 @@ export default function SourcesView() {
         .sort((a, b) => new Date(b.lastCrawlAt!).getTime() - new Date(a.lastCrawlAt!).getTime())[0]?.lastCrawlAt || null
     : null;
 
+  // --- Map items (country distribution) ----------------------
+  const countryMapItems = useMemo(() => {
+    const countryCounts: Record<string, number> = {};
+    const displaySources = sourcesSearch
+      ? sources.filter((s) => s.name.toLowerCase().includes(sourcesSearch.toLowerCase()))
+      : sources;
+
+    for (const source of displaySources) {
+      const country = source.country || '未知';
+      countryCounts[country] = (countryCounts[country] || 0) + 1;
+    }
+
+    return Object.entries(countryCounts)
+      .map(([country, count]) => {
+        const coords = COUNTRY_COORDS[country];
+        if (!coords) return null;
+        return {
+          id: `country-${country}`,
+          title: `${country} (${count}个数据源)`,
+          latitude: coords[0],
+          longitude: coords[1],
+          severity: count >= 3 ? 'emergency' : count >= 2 ? 'warning' : 'info',
+          sourceName: `${count}个数据源`,
+          country,
+        };
+      })
+      .filter((item): item is NonNullable<typeof item> => item !== null);
+  }, [sources, sourcesSearch]);
+
   // --- Render --------------------------------------------------
   return (
     <div className="bg-[#0a1929] min-h-full">
@@ -403,6 +482,34 @@ export default function SourcesView() {
             <div className="text-sm font-semibold text-slate-200 mt-0.5">
               {lastCrawlTime ? formatRelativeTime(lastCrawlTime) : '无记录'}
             </div>
+          </div>
+        </div>
+
+        {/* Source Distribution Map */}
+        <div className="relative rounded-xl overflow-hidden border border-slate-700/40 h-[220px]">
+          {countryMapItems.length > 0 ? (
+            <MaritimeMiniMap
+              items={countryMapItems}
+              className="w-full h-full"
+              showLegend={true}
+              fitBounds={true}
+              defaultZoom={2}
+              defaultCenter={[25, 80]}
+            />
+          ) : (
+            <div className="flex items-center justify-center h-full bg-[#0f2744]">
+              <span className="text-sm text-slate-500">暂无数据源分布数据</span>
+            </div>
+          )}
+          {/* Map label overlay */}
+          <div className="absolute top-3 left-3 z-[1000] flex items-center gap-1.5 bg-[#0a1929]/80 backdrop-blur-sm border border-slate-700/50 rounded-lg px-2.5 py-1.5">
+            <Globe className="h-3.5 w-3.5 text-cyan-400" />
+            <span className="text-[10px] font-medium text-slate-300">
+              数据源全球分布
+            </span>
+          </div>
+          <div className="absolute bottom-3 right-3 z-[1000] bg-[#0a1929]/80 backdrop-blur-sm border border-slate-700/50 rounded-lg px-2.5 py-1.5 text-[10px] text-slate-400">
+            {countryMapItems.length} 个国家/地区
           </div>
         </div>
 

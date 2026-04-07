@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   Eye,
   ThumbsUp,
@@ -30,6 +30,12 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { toast } from 'sonner';
+import dynamic from 'next/dynamic';
+
+const MaritimeMiniMap = dynamic(
+  () => import('@/components/maritime/MaritimeMiniMap').then((m) => ({ default: m.default })),
+  { ssr: false },
+);
 import {
   NOTICE_TYPES,
   SEVERITY_LEVELS,
@@ -247,6 +253,23 @@ export default function ReviewView() {
   // --- Computed -----------------------------------------------
   const rejectedCount = verifiedTotal > 0 ? Math.floor(verifiedTotal * 0.02) : 0;
 
+  const mapItems = useMemo(
+    () =>
+      notices
+        .filter((n) => n.latitude !== null && n.longitude !== null)
+        .map((n) => ({
+          id: n.id,
+          title: n.title,
+          latitude: n.latitude!,
+          longitude: n.longitude!,
+          severity: n.severity,
+          noticeType: n.noticeType,
+          sourceName: n.sourceName,
+          country: n.country,
+        })),
+    [notices],
+  );
+
   // --- Render --------------------------------------------------
   return (
     <div className="bg-[#0a1929] min-h-full">
@@ -461,6 +484,24 @@ export default function ReviewView() {
             {/* Right: Notice Detail */}
             <div className="flex-1 min-w-0">
               {selectedNotice ? (
+                <div className="space-y-4">
+                  {/* Mini map showing context */}
+                  {selectedNotice.latitude !== null && selectedNotice.longitude !== null && (
+                    <div className="relative h-[200px] rounded-xl overflow-hidden border border-slate-700/30">
+                      <MaritimeMiniMap
+                        items={mapItems}
+                        selectedId={selectedNotice.id}
+                        onSelectItem={(id) => {
+                          const found = notices.find((n) => n.id === id);
+                          if (found) setSelectedNotice(found);
+                        }}
+                        className="w-full h-full"
+                        showLegend={false}
+                        fitBounds={false}
+                        defaultZoom={5}
+                      />
+                    </div>
+                  )}
                 <div className="bg-[#0f2744] border border-slate-700/40 rounded-xl p-6 sticky top-0">
                   {/* Header */}
                   <div className="flex items-start justify-between gap-4 mb-4">
@@ -647,11 +688,35 @@ export default function ReviewView() {
                     </Button>
                   </div>
                 </div>
+                </div>
               ) : (
-                <div className="bg-[#0f2744] border border-slate-700/40 rounded-xl flex flex-col items-center justify-center py-20 text-center">
-                  <Eye className="h-10 w-10 text-slate-700 mb-3" />
-                  <p className="text-sm text-slate-400">选择左侧通告查看详情</p>
-                  <p className="text-xs text-slate-500 mt-1">点击任一通告卡片查看完整信息</p>
+                <div className="relative bg-[#0f2744] border border-slate-700/40 rounded-xl overflow-hidden h-full min-h-[300px]">
+                  {mapItems.length > 0 ? (
+                    <MaritimeMiniMap
+                      items={mapItems}
+                      selectedId={null}
+                      onSelectItem={(id) => {
+                        const found = notices.find((n) => n.id === id);
+                        if (found) setSelectedNotice(found);
+                      }}
+                      className="w-full h-full"
+                      showLegend={true}
+                      fitBounds={true}
+                      defaultZoom={2}
+                    />
+                  ) : (
+                    <div className="flex flex-col items-center justify-center h-full py-20 text-center px-6">
+                      <MapPin className="h-10 w-10 text-slate-700 mb-3" />
+                      <p className="text-sm text-slate-400">暂无待审核通告</p>
+                      <p className="text-xs text-slate-500 mt-1">所有通告均已审核通过</p>
+                    </div>
+                  )}
+                  {/* Map stats overlay */}
+                  {mapItems.length > 0 && (
+                    <div className="absolute bottom-3 left-3 z-[1000] bg-[#0a1929]/80 backdrop-blur-sm border border-slate-700/50 rounded-lg px-2.5 py-1.5 text-[10px] text-slate-300">
+                      {mapItems.length} 个待审核标注
+                    </div>
+                  )}
                 </div>
               )}
             </div>

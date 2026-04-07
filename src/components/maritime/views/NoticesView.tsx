@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useMemo, useCallback } from 'react';
+import dynamic from 'next/dynamic';
 import {
   FileText,
   AlertTriangle,
@@ -18,7 +19,14 @@ import {
   Info,
   Filter,
   ChevronDown,
+  LayoutList,
+  Columns2,
 } from 'lucide-react';
+
+const MaritimeMiniMap = dynamic(
+  () => import('@/components/maritime/MaritimeMiniMap').then((m) => ({ default: m.default })),
+  { ssr: false },
+);
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -37,8 +45,8 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
 } from '@/components/ui/dropdown-menu';
+import type { MaritimeNotice } from '@/components/maritime/types';
 import {
-  type MaritimeNotice,
   NOTICE_TYPES,
   SEVERITY_LEVELS,
   getSeverityColor,
@@ -94,6 +102,7 @@ export default function NoticesView({ onLocateOnMap }: NoticesViewProps) {
   const [selectedNoticeId, setSelectedNoticeId] = useState<string | null>(null);
   const [showMoreTypes, setShowMoreTypes] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
+  const [viewMode, setViewMode] = useState<'list' | 'split'>('split');
 
   // ── Computed: selected notice ───────────────────────────────
   const selectedNotice = useMemo(
@@ -162,6 +171,24 @@ export default function NoticesView({ onLocateOnMap }: NoticesViewProps) {
 
     return result;
   }, [notices, severityFilter, typeFilter, searchQuery]);
+
+  // ── Computed: map items ──────────────────────────────────
+  const mapItems = useMemo(() =>
+    filteredNotices
+      .filter((n) => n.latitude !== null && n.longitude !== null)
+      .map((n) => ({
+        id: n.id,
+        title: n.title,
+        latitude: n.latitude!,
+        longitude: n.longitude!,
+        severity: n.severity,
+        noticeType: n.noticeType,
+        sourceName: n.sourceName,
+        country: n.country,
+        seaArea: n.seaArea,
+      })),
+    [filteredNotices]
+  );
 
   // ── Pagination ──────────────────────────────────────────────
   const totalPages = Math.max(1, Math.ceil(filteredNotices.length / PAGE_SIZE));
@@ -440,6 +467,32 @@ export default function NoticesView({ onLocateOnMap }: NoticesViewProps) {
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
+
+        {/* View mode toggle */}
+        <div className="flex items-center border border-slate-700/60 rounded-lg overflow-hidden">
+          <button
+            type="button"
+            onClick={() => setViewMode('split')}
+            className={`h-8 px-2.5 text-xs transition-colors ${
+              viewMode === 'split'
+                ? 'bg-cyan-500/20 text-cyan-300'
+                : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800'
+            }`}
+          >
+            <Columns2 className="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewMode('list')}
+            className={`h-8 px-2.5 text-xs transition-colors ${
+              viewMode === 'list'
+                ? 'bg-cyan-500/20 text-cyan-300'
+                : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800'
+            }`}
+          >
+            <LayoutList className="h-3.5 w-3.5" />
+          </button>
+        </div>
       </div>
     </div>
   );
@@ -842,7 +895,7 @@ export default function NoticesView({ onLocateOnMap }: NoticesViewProps) {
   return (
     <div className="flex-1 bg-[#0a1929] overflow-hidden flex">
       {/* Main content area */}
-      <div className="flex-1 overflow-auto">
+      <div className={`overflow-auto ${viewMode === 'split' ? 'w-[480px] shrink-0 lg:w-[520px] border-r border-slate-700/40' : 'flex-1'}`}>
         <div className="p-4 md:p-6 lg:p-8 space-y-6">
           {/* Stats */}
           {statsCards}
@@ -861,7 +914,7 @@ export default function NoticesView({ onLocateOnMap }: NoticesViewProps) {
 
           {/* Card grid */}
           {filteredNotices.length > 0 ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+            <div className={`grid gap-4 ${viewMode === 'split' ? 'grid-cols-1' : 'grid-cols-1 md:grid-cols-2 xl:grid-cols-3'}`}>
               {paginatedNotices.map(renderNoticeCard)}
             </div>
           ) : (
@@ -886,6 +939,24 @@ export default function NoticesView({ onLocateOnMap }: NoticesViewProps) {
           {pagination}
         </div>
       </div>
+
+      {/* Map panel (split mode, desktop only) */}
+      {viewMode === 'split' && (
+        <div className="hidden lg:flex flex-1 min-w-0 relative">
+          <MaritimeMiniMap
+            items={mapItems}
+            selectedId={selectedNoticeId}
+            onSelectItem={handleSelectNotice}
+            className="w-full h-full"
+            showLegend={true}
+            fitBounds={mapItems.length > 0}
+          />
+          {/* Overlay: item count */}
+          <div className="absolute top-3 left-3 z-[1000] bg-[#0a1929]/80 backdrop-blur-sm border border-slate-700/50 rounded-lg px-2.5 py-1.5 text-[10px] text-slate-300">
+            {mapItems.length} 个标注点
+          </div>
+        </div>
+      )}
 
       {/* Desktop detail panel */}
       {detailPanel}
