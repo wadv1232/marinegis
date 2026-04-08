@@ -729,28 +729,6 @@ export default function PipelineView() {
     }
   }, [isPipelineRunning, fetchPipelineHistory]);
 
-  // ── History Run Selection ───────────────────────────────────
-  const handleSelectHistoryRun = useCallback(async (runId: string) => {
-    setSelectedHistoryRunId(runId);
-    setSelectedStageId('done');
-    setPipelineResult(null);
-    setPipelineNoticeItems([]);
-
-    try {
-      const res = await fetch(`/api/maritime/pipeline/${runId}`);
-      if (res.ok) {
-        const data = await res.json();
-        if (data.success && data.run) {
-          setPipelineRunDetail(data.run as PipelineRunDetail);
-          // Fetch notices for this history run to display on the map
-          fetchNoticesForMap(runId);
-        }
-      }
-    } catch {
-      // silent
-    }
-  }, [fetchNoticesForMap]);
-
   // ── Fetch notices for map after successful pipeline run ────
   const fetchNoticesForMap = useCallback((runId?: string) => {
     setIsMapLoading(true);
@@ -792,6 +770,28 @@ export default function PipelineView() {
         setIsMapLoading(false);
       });
   }, []);
+
+  // ── History Run Selection ───────────────────────────────────
+  const handleSelectHistoryRun = useCallback(async (runId: string) => {
+    setSelectedHistoryRunId(runId);
+    setSelectedStageId('done');
+    setPipelineResult(null);
+    setPipelineNoticeItems([]);
+
+    try {
+      const res = await fetch(`/api/maritime/pipeline/${runId}`);
+      if (res.ok) {
+        const data = await res.json();
+        if (data.success && data.run) {
+          setPipelineRunDetail(data.run as PipelineRunDetail);
+          // Fetch notices for this history run to display on the map
+          fetchNoticesForMap(runId);
+        }
+      }
+    } catch {
+      // silent
+    }
+  }, [fetchNoticesForMap]);
 
   // Fetch notices when pipeline result is successful
   useEffect(() => {
