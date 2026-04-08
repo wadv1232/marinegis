@@ -1,7 +1,8 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import Link from 'next/link';
+import dynamic from 'next/dynamic';
 import {
   Settings,
   Database,
@@ -36,6 +37,7 @@ import {
   Zap,
   Anchor,
   ChevronLeft,
+  Map,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -95,6 +97,12 @@ import {
   getSeverityLabel,
 } from './types';
 import type { CrawlLog } from './types';
+
+// Dynamic import for MaritimeMiniMap (requires browser APIs)
+const MaritimeMiniMap = dynamic(
+  () => import('@/components/maritime/MaritimeMiniMap').then((m) => ({ default: m.default })),
+  { ssr: false, loading: () => <div className="flex items-center justify-center h-full bg-[#0a1929] text-slate-400 text-sm">加载地图...</div> },
+);
 
 // --- Types -----------------------------------------------------
 interface DataSource {
@@ -383,6 +391,23 @@ export function AdminPanel({ open, onOpenChange, onNoticesUpdate, embedded = fal
   const [schedulerLoading, setSchedulerLoading] = useState(false);
   const [logFilter, setLogFilter] = useState('');
 
+  // Map overview state
+  interface MapNotice {
+    id: string;
+    title: string;
+    latitude: number;
+    longitude: number;
+    severity?: string;
+    noticeType?: string;
+    sourceName?: string;
+    country?: string;
+    seaArea?: string;
+  }
+  const [mapNotices, setMapNotices] = useState<MapNotice[]>([]);
+  const [mapLoading, setMapLoading] = useState(false);
+  const [mapSelectedId, setMapSelectedId] = useState<string | null>(null);
+  const [mapSeverityFilter, setMapSeverityFilter] = useState('');
+
   // Notice review state
   const [reviewNotices, setReviewNotices] = useState<ReviewNotice[]>([]);
   const [reviewLoading, setReviewLoading] = useState(false);
@@ -526,6 +551,24 @@ export function AdminPanel({ open, onOpenChange, onNoticesUpdate, embedded = fal
     }
   };
 
+  const fetchMapNotices = useCallback(async () => {
+    setMapLoading(true);
+    try {
+      const res = await fetch('/api/maritime/notices?limit=500');
+      if (res.ok) {
+        const data = await res.json();
+        const notices = (data.notices || []).filter(
+          (n: Record<string, unknown>) => n.latitude != null && n.longitude != null,
+        );
+        setMapNotices(notices);
+      }
+    } catch {
+      // Silently handle
+    } finally {
+      setMapLoading(false);
+    }
+  }, []);
+
   const fetchReviewNotices = useCallback(async () => {
     setReviewLoading(true);
     try {
@@ -551,7 +594,8 @@ export function AdminPanel({ open, onOpenChange, onNoticesUpdate, embedded = fal
     // In embedded mode, always fetch. In dialog mode, only when open.
     const shouldFetch = embedded ? true : open;
     if (!shouldFetch) return;
-    if (activeTab === 'sources') fetchSources();
+    if (activeTab === 'map') fetchMapNotices();
+    else if (activeTab === 'sources') fetchSources();
     else if (activeTab === 'geo') fetchGeo();
     else if (activeTab === 'status') fetchStats();
     else if (activeTab === 'users') fetchUsers();
@@ -560,7 +604,7 @@ export function AdminPanel({ open, onOpenChange, onNoticesUpdate, embedded = fal
       fetchCrawlLogs();
     }
     else if (activeTab === 'review') fetchReviewNotices();
-  }, [embedded, open, activeTab, fetchSources, fetchGeo, fetchStats, fetchUsers, fetchCrawlLogs, fetchSchedulerStatus, fetchReviewNotices]);
+  }, [embedded, open, activeTab, fetchMapNotices, fetchSources, fetchGeo, fetchStats, fetchUsers, fetchCrawlLogs, fetchSchedulerStatus, fetchReviewNotices]);
 
   // --- Source CRUD Handlers ---------------------------------
   const openAddForm = () => {
@@ -832,8 +876,15 @@ export function AdminPanel({ open, onOpenChange, onNoticesUpdate, embedded = fal
     logFilter ? log.sourceName.toLowerCase().includes(logFilter.toLowerCase()) : true,
   );
 
+  // --- Filtered map notices by severity --------------------
+  const filteredMapNotices = useMemo(() => {
+    if (!mapSeverityFilter) return mapNotices;
+    return mapNotices.filter((n) => n.severity === mapSeverityFilter);
+  }, [mapNotices, mapSeverityFilter]);
+
   // --- Sidebar Navigation Items -------------------------
   const NAV_ITEMS = [
+    { key: 'map', label: '地图概览', icon: Map, description: '全局查看所有海事通告的地理分布' },
     { key: 'sources', label: '数据源管理', icon: Database, description: '配置和管理海事数据采集源' },
     { key: 'geo', label: '国家/地区', icon: Globe2, description: '查看数据覆盖的国家和海域' },
     { key: 'status', label: '系统状态', icon: Activity, description: '系统健康监控和统计' },
@@ -914,6 +965,11 @@ export function AdminPanel({ open, onOpenChange, onNoticesUpdate, embedded = fal
           <div className="flex-1 overflow-auto">
             <EmbeddedTabContent
               activeTab={activeTab}
+              mapNotices={mapNotices} mapLoading={mapLoading}
+              mapSelectedId={mapSelectedId} setMapSelectedId={setMapSelectedId}
+              mapSeverityFilter={mapSeverityFilter} setMapSeverityFilter={setMapSeverityFilter}
+              filteredMapNotices={filteredMapNotices}
+              fetchMapNotices={fetchMapNotices}
               sources={sources} sourcesLoading={sourcesLoading} sourcesSearch={sourcesSearch}
               setSourcesSearch={setSourcesSearch} openAddForm={openAddForm}
               getSourceTypeLabel={getSourceTypeLabel} formatCrawlTime={formatCrawlTime}
@@ -963,7 +1019,7 @@ export function AdminPanel({ open, onOpenChange, onNoticesUpdate, embedded = fal
                   管理后台
                 </DialogTitle>
                 <DialogDescription className="text-xs text-gray-500">
-                  数据源配置 - 国家/地区 - 系统监控 - 用户管理 - 采集任务 - 通告审核
+                  地图概览 - 数据源配置 - 国家/地区 - 系统监控 - 用户管理 - 采集任务 - 通告审核
                 </DialogDescription>
               </div>
             </div>
@@ -985,6 +1041,13 @@ export function AdminPanel({ open, onOpenChange, onNoticesUpdate, embedded = fal
           >
             <div className="px-6 pt-3 shrink-0">
               <TabsList className="bg-gray-800 border border-gray-700 h-10">
+                <TabsTrigger
+                  value="map"
+                  className="gap-1.5 data-[state=active]:bg-gray-700 data-[state=active]:text-gray-100 text-gray-400"
+                >
+                  <Map className="h-4 w-4" />
+                  地图概览
+                </TabsTrigger>
                 <TabsTrigger
                   value="sources"
                   className="gap-1.5 data-[state=active]:bg-gray-700 data-[state=active]:text-gray-100 text-gray-400"
@@ -1029,6 +1092,76 @@ export function AdminPanel({ open, onOpenChange, onNoticesUpdate, embedded = fal
                 </TabsTrigger>
               </TabsList>
             </div>
+
+            {/* -- Tab: Map Overview -------------------------- */}
+            <TabsContent value="map" className="flex-1 min-h-0 px-6 pb-6 mt-3">
+              <div className="h-full flex flex-col gap-4">
+                {/* Controls row */}
+                <div className="flex items-center justify-between gap-4 flex-wrap">
+                  <div className="flex items-center gap-3">
+                    <div className="h-9 w-9 rounded-lg bg-[#0f2744] flex items-center justify-center border border-slate-700/40">
+                      <Map className="h-5 w-5 text-cyan-400" />
+                    </div>
+                    <div>
+                      <h3 className="text-sm font-semibold text-slate-100">地图概览</h3>
+                      <p className="text-[11px] text-slate-400">全局查看通告地理分布</p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <div className="px-3 py-1.5 rounded-lg bg-[#0f2744] border border-slate-700/40">
+                      <span className="text-xs text-slate-400">通告总数: </span>
+                      <span className="text-sm font-semibold text-cyan-400">{mapNotices.length}</span>
+                    </div>
+                    {filteredMapNotices.length !== mapNotices.length && (
+                      <div className="px-3 py-1.5 rounded-lg bg-[#0f2744] border border-slate-700/40">
+                        <span className="text-xs text-slate-400">筛选: </span>
+                        <span className="text-sm font-semibold text-amber-400">{filteredMapNotices.length}</span>
+                      </div>
+                    )}
+                    <Select value={mapSeverityFilter || '__all'} onValueChange={(v) => setMapSeverityFilter(v === '__all' ? '' : v)}>
+                      <SelectTrigger className="h-8 w-[120px] bg-[#0f2744] border-slate-700/40 text-slate-300 text-xs">
+                        <MapPin className="h-3 w-3 mr-1 text-slate-500" />
+                        <SelectValue placeholder="全部级别" />
+                      </SelectTrigger>
+                      <SelectContent className="bg-gray-800 border-gray-700">
+                        <SelectItem value="__all" className="text-gray-300 text-xs">全部级别</SelectItem>
+                        {SEVERITY_LEVELS.map((s) => (
+                          <SelectItem key={s.value} value={s.value} className="text-gray-300 text-xs">{s.label}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <Button variant="outline" size="sm" onClick={fetchMapNotices} disabled={mapLoading} className="h-8 gap-1.5 text-xs border-gray-600 text-gray-300 hover:bg-gray-800">
+                      <RefreshCw className={`h-3.5 w-3.5 ${mapLoading ? 'animate-spin' : ''}`} /> 刷新
+                    </Button>
+                  </div>
+                </div>
+                {/* Map container */}
+                <div className="flex-1 min-h-[400px] rounded-lg overflow-hidden border border-slate-700/40">
+                  {mapLoading ? (
+                    <div className="h-full bg-[#0a1929] flex items-center justify-center gap-3">
+                      <Loader2 className="h-6 w-6 animate-spin text-cyan-400" />
+                      <span className="text-sm text-slate-400">加载地图数据...</span>
+                    </div>
+                  ) : filteredMapNotices.length === 0 ? (
+                    <div className="h-full bg-[#0a1929] flex flex-col items-center justify-center gap-3 text-slate-500">
+                      <Map className="h-12 w-12 text-slate-700" />
+                      <span className="text-sm">{mapNotices.length === 0 ? '暂无通告数据' : '当前筛选条件下无匹配通告'}</span>
+                    </div>
+                  ) : (
+                    <MaritimeMiniMap
+                      items={filteredMapNotices}
+                      selectedId={mapSelectedId}
+                      onSelectItem={setMapSelectedId}
+                      className="w-full h-full"
+                      showLegend={true}
+                      fitBounds={filteredMapNotices.length > 0}
+                      defaultZoom={2}
+                      defaultCenter={[20, 110]}
+                    />
+                  )}
+                </div>
+              </div>
+            </TabsContent>
 
             {/* -- Tab 1: Data Sources ----------------------- */}
             <TabsContent value="sources" className="flex-1 min-h-0 px-6 pb-6 mt-3">
@@ -2445,6 +2578,15 @@ export function AdminPanel({ open, onOpenChange, onNoticesUpdate, embedded = fal
 // This renders each tab's content directly (without Tabs/TabsContent wrappers)
 function EmbeddedTabContent({ activeTab, ...props }: Record<string, unknown> & { activeTab: string }) {
   const p = props as {
+    // Map
+    mapNotices: Array<{ id: string; title: string; latitude: number; longitude: number; severity?: string; noticeType?: string; sourceName?: string; country?: string; seaArea?: string }>;
+    mapLoading: boolean;
+    mapSelectedId: string | null;
+    setMapSelectedId: (id: string | null) => void;
+    mapSeverityFilter: string;
+    setMapSeverityFilter: (v: string) => void;
+    filteredMapNotices: Array<{ id: string; title: string; latitude: number; longitude: number; severity?: string; noticeType?: string; sourceName?: string; country?: string; seaArea?: string }>;
+    fetchMapNotices: () => void;
     // Sources
     sources: DataSource[]; sourcesLoading: boolean; sourcesSearch: string;
     setSourcesSearch: (v: string) => void; openAddForm: () => void;
@@ -2479,6 +2621,84 @@ function EmbeddedTabContent({ activeTab, ...props }: Record<string, unknown> & {
   };
 
   const contentClass = "px-6 py-5 max-w-[1400px] mx-auto w-full";
+
+  // --- Map Tab ---
+  if (activeTab === 'map') {
+    return (
+      <div className="h-full flex flex-col">
+        {/* Header bar */}
+        <div className="px-6 py-4 border-b border-gray-800 bg-gray-900/30 shrink-0">
+          <div className="flex items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <div className="h-9 w-9 rounded-lg bg-[#0f2744] flex items-center justify-center border border-slate-700/40">
+                <Map className="h-5 w-5 text-cyan-400" />
+              </div>
+              <div>
+                <h2 className="text-lg font-semibold text-slate-100">地图概览</h2>
+                <p className="text-xs text-slate-400">全局查看所有海事通告的地理分布</p>
+              </div>
+            </div>
+            <div className="flex items-center gap-3">
+              {/* Stats overlay */}
+              <div className="flex items-center gap-2">
+                <div className="px-3 py-1.5 rounded-lg bg-[#0f2744] border border-slate-700/40">
+                  <span className="text-xs text-slate-400">通告总数: </span>
+                  <span className="text-sm font-semibold text-cyan-400">{p.mapNotices.length}</span>
+                </div>
+                {p.filteredMapNotices.length !== p.mapNotices.length && (
+                  <div className="px-3 py-1.5 rounded-lg bg-[#0f2744] border border-slate-700/40">
+                    <span className="text-xs text-slate-400">筛选结果: </span>
+                    <span className="text-sm font-semibold text-amber-400">{p.filteredMapNotices.length}</span>
+                  </div>
+                )}
+              </div>
+              {/* Severity filter */}
+              <Select value={p.mapSeverityFilter || '__all'} onValueChange={(v) => p.setMapSeverityFilter(v === '__all' ? '' : v)}>
+                <SelectTrigger className="h-8 w-[130px] bg-[#0f2744] border-slate-700/40 text-slate-300 text-xs">
+                  <MapPin className="h-3 w-3 mr-1.5 text-slate-500" />
+                  <SelectValue placeholder="全部级别" />
+                </SelectTrigger>
+                <SelectContent className="bg-gray-800 border-gray-700">
+                  <SelectItem value="__all" className="text-gray-300 text-xs">全部级别</SelectItem>
+                  {SEVERITY_LEVELS.map((s) => (
+                    <SelectItem key={s.value} value={s.value} className="text-gray-300 text-xs">{s.label}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Button variant="outline" size="sm" onClick={p.fetchMapNotices} disabled={p.mapLoading} className="h-8 gap-1.5 text-xs border-gray-700 text-gray-400 hover:bg-gray-800">
+                <RefreshCw className={`h-3.5 w-3.5 ${p.mapLoading ? 'animate-spin' : ''}`} /> 刷新
+              </Button>
+            </div>
+          </div>
+        </div>
+        {/* Map */}
+        <div className="flex-1 min-h-[400px] relative">
+          {p.mapLoading ? (
+            <div className="absolute inset-0 bg-[#0a1929] flex items-center justify-center gap-3">
+              <Loader2 className="h-6 w-6 animate-spin text-cyan-400" />
+              <span className="text-sm text-slate-400">加载地图数据...</span>
+            </div>
+          ) : p.filteredMapNotices.length === 0 ? (
+            <div className="absolute inset-0 bg-[#0a1929] flex flex-col items-center justify-center gap-3 text-slate-500">
+              <Map className="h-12 w-12 text-slate-700" />
+              <span className="text-sm">{p.mapNotices.length === 0 ? '暂无通告数据' : '当前筛选条件下无匹配通告'}</span>
+            </div>
+          ) : (
+            <MaritimeMiniMap
+              items={p.filteredMapNotices}
+              selectedId={p.mapSelectedId}
+              onSelectItem={p.setMapSelectedId}
+              className="w-full h-full absolute inset-0"
+              showLegend={true}
+              fitBounds={p.filteredMapNotices.length > 0}
+              defaultZoom={2}
+              defaultCenter={[20, 110]}
+            />
+          )}
+        </div>
+      </div>
+    );
+  }
 
   if (activeTab === 'sources') {
     return (

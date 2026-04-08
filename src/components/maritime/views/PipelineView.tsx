@@ -1,12 +1,19 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
+import dynamic from 'next/dynamic';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Play, RefreshCw, Loader2, CheckCircle2, XCircle, Clock,
   FileText, Zap, ChevronRight, History, Database, Layers, Globe,
-  Download, Circle, ArrowLeft,
+  Download, Circle, ArrowLeft, ExternalLink, MapPin,
 } from 'lucide-react';
+
+// Dynamic import for map (requires browser APIs)
+const MaritimeMiniMap = dynamic(
+  () => import('@/components/maritime/MaritimeMiniMap').then((m) => ({ default: m.default })),
+  { ssr: false },
+);
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -28,6 +35,20 @@ import {
   StageDetailPanel,
   type PipelineRunDetail,
 } from '@/components/maritime/StageDetailPanel';
+
+// ─── Notice item type for map ────────────────────────────────────────
+
+type NoticeMapItem = {
+  id: string;
+  title: string;
+  latitude: number;
+  longitude: number;
+  severity: string;
+  noticeType: string;
+  sourceName: string;
+  country?: string;
+  seaArea?: string;
+};
 
 // ─── Constants ──────────────────────────────────────────────────────
 
@@ -613,6 +634,10 @@ export default function PipelineView() {
   const [pipelineRunDetail, setPipelineRunDetail] = useState<PipelineRunDetail | null>(null);
   const [isHistoryLoading, setIsHistoryLoading] = useState(true);
 
+  // Map data state
+  const [pipelineNoticeItems, setPipelineNoticeItems] = useState<NoticeMapItem[]>([]);
+  const [isMapLoading, setIsMapLoading] = useState(false);
+
   // ── Data Fetching ──────────────────────────────────────────
   const fetchPipelineHistory = useCallback(async () => {
     setIsHistoryLoading(true);
@@ -693,6 +718,7 @@ export default function PipelineView() {
     setSelectedHistoryRunId(runId);
     setSelectedStageId('done');
     setPipelineResult(null);
+    setPipelineNoticeItems([]);
 
     try {
       const res = await fetch(`/api/maritime/pipeline/${runId}`);
@@ -700,12 +726,63 @@ export default function PipelineView() {
         const data = await res.json();
         if (data.success && data.run) {
           setPipelineRunDetail(data.run as PipelineRunDetail);
+          // Fetch notices for this history run to display on the map
+          fetchNoticesForMap(runId);
         }
       }
     } catch {
       // silent
     }
+  }, [fetchNoticesForMap]);
+
+  // ── Fetch notices for map after successful pipeline run ────
+  const fetchNoticesForMap = useCallback((runId?: string) => {
+    setIsMapLoading(true);
+    const url = runId
+      ? `/api/maritime/notices?limit=200&runId=${runId}`
+      : '/api/maritime/notices?limit=200';
+    fetch(url)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.notices) {
+          setPipelineNoticeItems(
+            data.notices
+              .filter(
+                (n: any) =>
+                  n.latitude !== null &&
+                  n.longitude !== null &&
+                  n.status === 'active',
+              )
+              .map((n: any) => ({
+                id: n.id,
+                title: n.title,
+                latitude: n.latitude,
+                longitude: n.longitude,
+                severity: n.severity,
+                noticeType: n.noticeType,
+                sourceName: n.sourceName,
+                country: n.country,
+                seaArea: n.seaArea,
+              })),
+          );
+        } else {
+          setPipelineNoticeItems([]);
+        }
+      })
+      .catch(() => {
+        setPipelineNoticeItems([]);
+      })
+      .finally(() => {
+        setIsMapLoading(false);
+      });
   }, []);
+
+  // Fetch notices when pipeline result is successful
+  useEffect(() => {
+    if (pipelineResult?.success) {
+      fetchNoticesForMap();
+    }
+  }, [pipelineResult, fetchNoticesForMap]);
 
   // ── Stage selection ─────────────────────────────────────────
   const handleSelectStage = useCallback((stageId: string) => {
@@ -809,8 +886,99 @@ export default function PipelineView() {
               >
                 {/* Execution Summary (when result exists and done is selected) */}
                 {pipelineResult && selectedStageId === 'done' && !isPipelineRunning && (
-                  <div className="p-6">
+                  <div className="p-6 space-y-4">
                     <ExecutionSummary result={pipelineResult} />
+
+                    {/* Result Map */}
+                    {isMapLoading ? (
+                      <div className="relative h-[250px] rounded-xl overflow-hidden border border-slate-700/30 bg-[#0f2744]">
+                        <div className="absolute inset-0 flex flex-col items-center justify-center gap-2">
+                          <Loader2 className="h-5 w-5 text-slate-500 animate-spin" />
+                          <span className="text-xs text-slate-500">加载地图数据...</span>
+                        </div>
+                      </div>
+                    ) : pipelineNoticeItems.length > 0 ? (
+                      <div>
+                        <div className="relative h-[250px] rounded-xl overflow-hidden border border-slate-700/30">
+                          <MaritimeMiniMap
+                            items={pipelineNoticeItems}
+                            className="w-full h-full"
+                            showLegend={true}
+                            fitBounds={true}
+                          />
+                          <div className="absolute top-3 left-3 z-[1000] bg-[#0a1929]/80 backdrop-blur-sm border border-slate-700/50 rounded-lg px-2.5 py-1.5 text-[10px] text-slate-300">
+                            {pipelineNoticeItems.length} 个采集结果
+                          </div>
+                        </div>
+                        <Button
+                          variant="ghost"
+                          className="mt-2 w-full h-8 text-xs text-slate-400 hover:text-emerald-400 hover:bg-emerald-500/10 gap-1.5 rounded-lg"
+                          onClick={() => {
+                            // Dispatch custom event to switch to map view
+                            window.dispatchEvent(new CustomEvent('maritime:navigate', { detail: 'map' }));
+                          }}
+                        >
+                          <MapPin className="h-3 w-3" />
+                          查看完整地图
+                          <ExternalLink className="h-2.5 w-2.5" />
+                        </Button>
+                      </div>
+                    ) : (
+                      <div className="relative h-[250px] rounded-xl overflow-hidden border border-slate-700/30 bg-[#0f2744]">
+                        <div className="absolute inset-0 flex flex-col items-center justify-center gap-2">
+                          <MapPin className="h-6 w-6 text-slate-600" />
+                          <span className="text-xs text-slate-500">暂无地图数据</span>
+                          <span className="text-[10px] text-slate-600">采集的通告无有效坐标信息</span>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* Result Map for history runs */}
+                {pipelineRunDetail && selectedStageId === 'done' && !pipelineResult && (
+                  <div className="p-6 space-y-4">
+                    {isMapLoading ? (
+                      <div className="relative h-[250px] rounded-xl overflow-hidden border border-slate-700/30 bg-[#0f2744]">
+                        <div className="absolute inset-0 flex flex-col items-center justify-center gap-2">
+                          <Loader2 className="h-5 w-5 text-slate-500 animate-spin" />
+                          <span className="text-xs text-slate-500">加载地图数据...</span>
+                        </div>
+                      </div>
+                    ) : pipelineNoticeItems.length > 0 ? (
+                      <div>
+                        <div className="relative h-[250px] rounded-xl overflow-hidden border border-slate-700/30">
+                          <MaritimeMiniMap
+                            items={pipelineNoticeItems}
+                            className="w-full h-full"
+                            showLegend={true}
+                            fitBounds={true}
+                          />
+                          <div className="absolute top-3 left-3 z-[1000] bg-[#0a1929]/80 backdrop-blur-sm border border-slate-700/50 rounded-lg px-2.5 py-1.5 text-[10px] text-slate-300">
+                            {pipelineNoticeItems.length} 个采集结果
+                          </div>
+                        </div>
+                        <Button
+                          variant="ghost"
+                          className="mt-2 w-full h-8 text-xs text-slate-400 hover:text-emerald-400 hover:bg-emerald-500/10 gap-1.5 rounded-lg"
+                          onClick={() => {
+                            window.dispatchEvent(new CustomEvent('maritime:navigate', { detail: 'map' }));
+                          }}
+                        >
+                          <MapPin className="h-3 w-3" />
+                          查看完整地图
+                          <ExternalLink className="h-2.5 w-2.5" />
+                        </Button>
+                      </div>
+                    ) : (
+                      <div className="relative h-[250px] rounded-xl overflow-hidden border border-slate-700/30 bg-[#0f2744]">
+                        <div className="absolute inset-0 flex flex-col items-center justify-center gap-2">
+                          <MapPin className="h-6 w-6 text-slate-600" />
+                          <span className="text-xs text-slate-500">暂无地图数据</span>
+                          <span className="text-[10px] text-slate-600">采集的通告无有效坐标信息</span>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 )}
 
@@ -844,6 +1012,8 @@ export default function PipelineView() {
           onSelectHistoryRun={handleSelectHistoryRun}
           isHistoryLoading={isHistoryLoading}
           onRefresh={handleRefresh}
+          pipelineNoticeItems={pipelineNoticeItems}
+          isMapLoading={isMapLoading}
         />
       </div>
     </div>
@@ -865,6 +1035,8 @@ function MobilePipelineView({
   onSelectHistoryRun,
   isHistoryLoading,
   onRefresh,
+  pipelineNoticeItems,
+  isMapLoading,
 }: {
   isPipelineRunning: boolean;
   stages: PipelineStageResult[];
@@ -884,6 +1056,8 @@ function MobilePipelineView({
   onSelectHistoryRun: (runId: string) => void;
   isHistoryLoading: boolean;
   onRefresh: () => void;
+  pipelineNoticeItems: NoticeMapItem[];
+  isMapLoading: boolean;
 }) {
   const [showConfig, setShowConfig] = useState(false);
   const hasResult = pipelineResult !== null || pipelineRunDetail !== null;
@@ -940,10 +1114,100 @@ function MobilePipelineView({
           )}
         </AnimatePresence>
 
-        {/* Summary */}
+        {/* Summary + Map */}
         {pipelineResult && selectedStageId === 'done' && !isPipelineRunning && (
-          <div className="p-4">
+          <div className="p-4 space-y-4">
             <ExecutionSummary result={pipelineResult} />
+
+            {/* Result Map (mobile) */}
+            {isMapLoading ? (
+              <div className="relative h-[250px] rounded-xl overflow-hidden border border-slate-700/30 bg-[#0f2744]">
+                <div className="absolute inset-0 flex flex-col items-center justify-center gap-2">
+                  <Loader2 className="h-5 w-5 text-slate-500 animate-spin" />
+                  <span className="text-xs text-slate-500">加载地图数据...</span>
+                </div>
+              </div>
+            ) : pipelineNoticeItems.length > 0 ? (
+              <div>
+                <div className="relative h-[250px] rounded-xl overflow-hidden border border-slate-700/30">
+                  <MaritimeMiniMap
+                    items={pipelineNoticeItems}
+                    className="w-full h-full"
+                    showLegend={true}
+                    fitBounds={true}
+                  />
+                  <div className="absolute top-3 left-3 z-[1000] bg-[#0a1929]/80 backdrop-blur-sm border border-slate-700/50 rounded-lg px-2.5 py-1.5 text-[10px] text-slate-300">
+                    {pipelineNoticeItems.length} 个采集结果
+                  </div>
+                </div>
+                <Button
+                  variant="ghost"
+                  className="mt-2 w-full h-8 text-xs text-slate-400 hover:text-emerald-400 hover:bg-emerald-500/10 gap-1.5 rounded-lg"
+                  onClick={() => {
+                    window.dispatchEvent(new CustomEvent('maritime:navigate', { detail: 'map' }));
+                  }}
+                >
+                  <MapPin className="h-3 w-3" />
+                  查看完整地图
+                  <ExternalLink className="h-2.5 w-2.5" />
+                </Button>
+              </div>
+            ) : (
+              <div className="relative h-[250px] rounded-xl overflow-hidden border border-slate-700/30 bg-[#0f2744]">
+                <div className="absolute inset-0 flex flex-col items-center justify-center gap-2">
+                  <MapPin className="h-6 w-6 text-slate-600" />
+                  <span className="text-xs text-slate-500">暂无地图数据</span>
+                  <span className="text-[10px] text-slate-600">采集的通告无有效坐标信息</span>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Map for history runs (mobile) */}
+        {pipelineRunDetail && selectedStageId === 'done' && !pipelineResult && (
+          <div className="p-4 space-y-4">
+            {isMapLoading ? (
+              <div className="relative h-[250px] rounded-xl overflow-hidden border border-slate-700/30 bg-[#0f2744]">
+                <div className="absolute inset-0 flex flex-col items-center justify-center gap-2">
+                  <Loader2 className="h-5 w-5 text-slate-500 animate-spin" />
+                  <span className="text-xs text-slate-500">加载地图数据...</span>
+                </div>
+              </div>
+            ) : pipelineNoticeItems.length > 0 ? (
+              <div>
+                <div className="relative h-[250px] rounded-xl overflow-hidden border border-slate-700/30">
+                  <MaritimeMiniMap
+                    items={pipelineNoticeItems}
+                    className="w-full h-full"
+                    showLegend={true}
+                    fitBounds={true}
+                  />
+                  <div className="absolute top-3 left-3 z-[1000] bg-[#0a1929]/80 backdrop-blur-sm border border-slate-700/50 rounded-lg px-2.5 py-1.5 text-[10px] text-slate-300">
+                    {pipelineNoticeItems.length} 个采集结果
+                  </div>
+                </div>
+                <Button
+                  variant="ghost"
+                  className="mt-2 w-full h-8 text-xs text-slate-400 hover:text-emerald-400 hover:bg-emerald-500/10 gap-1.5 rounded-lg"
+                  onClick={() => {
+                    window.dispatchEvent(new CustomEvent('maritime:navigate', { detail: 'map' }));
+                  }}
+                >
+                  <MapPin className="h-3 w-3" />
+                  查看完整地图
+                  <ExternalLink className="h-2.5 w-2.5" />
+                </Button>
+              </div>
+            ) : (
+              <div className="relative h-[250px] rounded-xl overflow-hidden border border-slate-700/30 bg-[#0f2744]">
+                <div className="absolute inset-0 flex flex-col items-center justify-center gap-2">
+                  <MapPin className="h-6 w-6 text-slate-600" />
+                  <span className="text-xs text-slate-500">暂无地图数据</span>
+                  <span className="text-[10px] text-slate-600">采集的通告无有效坐标信息</span>
+                </div>
+              </div>
+            )}
           </div>
         )}
 

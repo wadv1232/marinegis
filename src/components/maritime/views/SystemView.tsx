@@ -1,6 +1,12 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
+import dynamic from 'next/dynamic';
+
+const MaritimeMiniMap = dynamic(
+  () => import('@/components/maritime/MaritimeMiniMap').then((m) => ({ default: m.default })),
+  { ssr: false },
+);
 import {
   Activity,
   Database,
@@ -186,6 +192,13 @@ export default function SystemView() {
   const [logFilter, setLogFilter] = useState('');
   const [logSourceFilter, setLogSourceFilter] = useState('');
 
+  // Map data state
+  const [mapNoticeItems, setMapNoticeItems] = useState<Array<{
+    id: string; title: string; latitude: number; longitude: number;
+    severity: string; noticeType: string; sourceName: string;
+    country?: string; seaArea?: string;
+  }>>([]);
+
   // --- Data Fetching ------------------------------------------
   const fetchStats = useCallback(async () => {
     setStatsLoading(true);
@@ -247,12 +260,31 @@ export default function SystemView() {
     }
   }, []);
 
+  const fetchMapNotices = useCallback(async () => {
+    try {
+      const res = await fetch('/api/maritime/notices?limit=500');
+      if (res.ok) {
+        const data = await res.json();
+        setMapNoticeItems(
+          (data.notices || [])
+            .filter((n: any) => n.latitude !== null && n.longitude !== null && n.status === 'active')
+            .map((n: any) => ({
+              id: n.id, title: n.title, latitude: n.latitude, longitude: n.longitude,
+              severity: n.severity, noticeType: n.noticeType, sourceName: n.sourceName,
+              country: n.country, seaArea: n.seaArea,
+            })),
+        );
+      }
+    } catch { /* silent */ }
+  }, []);
+
   useEffect(() => {
     fetchStats();
     fetchUsers();
     fetchSchedulerStatus();
     fetchCrawlLogs();
-  }, [fetchStats, fetchUsers, fetchSchedulerStatus, fetchCrawlLogs]);
+    fetchMapNotices();
+  }, [fetchStats, fetchUsers, fetchSchedulerStatus, fetchCrawlLogs, fetchMapNotices]);
 
   // --- Handlers -----------------------------------------------
   const handleReloadScheduler = async () => {
@@ -333,6 +365,37 @@ export default function SystemView() {
         <div className="mb-6">
           <h1 className="text-lg font-semibold text-slate-100 mb-1">系统监控</h1>
           <p className="text-sm text-slate-400">系统健康状态、用户管理和采集日志</p>
+        </div>
+
+        {/* Data Coverage Map */}
+        <div className="relative h-[280px] rounded-xl overflow-hidden border border-slate-700/40 mb-6">
+          {mapNoticeItems.length > 0 ? (
+            <MaritimeMiniMap
+              items={mapNoticeItems}
+              className="w-full h-full"
+              showLegend={true}
+              fitBounds={true}
+              defaultZoom={2}
+              defaultCenter={[20, 110]}
+            />
+          ) : (
+            <div className="flex items-center justify-center h-full bg-[#0f2744]">
+              <div className="flex flex-col items-center gap-2 text-slate-500">
+                <Globe2 className="h-8 w-8 text-slate-600" />
+                <span className="text-sm">暂无地理数据</span>
+              </div>
+            </div>
+          )}
+          {/* Overlay labels */}
+          <div className="absolute top-3 left-3 z-[1000] flex items-center gap-1.5 bg-[#0a1929]/80 backdrop-blur-sm border border-slate-700/50 rounded-lg px-2.5 py-1.5">
+            <Globe2 className="h-3.5 w-3.5 text-cyan-400" />
+            <span className="text-[10px] font-medium text-slate-300">数据覆盖总览</span>
+          </div>
+          {mapNoticeItems.length > 0 && (
+            <div className="absolute bottom-3 right-3 z-[1000] bg-[#0a1929]/80 backdrop-blur-sm border border-slate-700/50 rounded-lg px-2.5 py-1.5 text-[10px] text-slate-400">
+              {mapNoticeItems.length} 个数据点
+            </div>
+          )}
         </div>
 
         {/* Overview Cards */}
