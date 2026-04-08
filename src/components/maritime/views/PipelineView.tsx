@@ -191,12 +191,20 @@ function StageFlow({
           return (
             <div key={stage.id} className="flex items-stretch flex-shrink-0">
               {/* Stage node */}
-              <motion.button
+              <motion.div
                 onClick={() => onSelectStage(stage.id)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    onSelectStage(stage.id);
+                  }
+                }}
                 whileHover={{ scale: 1.05 }}
                 whileTap={{ scale: 0.95 }}
+                role="button"
+                tabIndex={0}
                 className={`
-                  flex flex-col items-center gap-2 px-4 py-3 rounded-xl transition-all duration-200 outline-none
+                  flex flex-col items-center gap-2 px-4 py-3 rounded-xl transition-all duration-200 outline-none cursor-pointer
                   focus-visible:ring-2 focus-visible:ring-emerald-500/50 min-w-[80px]
                   ${isSelected
                     ? 'bg-[#132f4c] border border-emerald-500/30 shadow-lg shadow-emerald-500/5'
@@ -241,7 +249,7 @@ function StageFlow({
                     {stage.itemCount} 项
                   </span>
                 )}
-              </motion.button>
+              </motion.div>
 
               {/* Connector arrow */}
               {!isLast && (
@@ -493,14 +501,22 @@ function HistoryList({
         <ScrollArea className="max-h-72">
           <div className="space-y-1.5 pr-1">
             {history.map((run, index) => (
-              <motion.button
+              <motion.div
                 key={run.id}
                 initial={index === 0 ? { opacity: 0, x: -8 } : false}
                 animate={{ opacity: 1, x: 0 }}
                 transition={{ duration: 0.2, delay: index * 0.03 }}
                 onClick={() => onSelectRun(run.id)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    onSelectRun(run.id);
+                  }
+                }}
+                role="button"
+                tabIndex={0}
                 className={`
-                  w-full text-left px-3 py-2.5 rounded-lg border transition-all duration-200 outline-none
+                  w-full text-left px-3 py-2.5 rounded-lg border transition-all duration-200 outline-none cursor-pointer
                   focus-visible:ring-2 focus-visible:ring-emerald-500/50
                   ${selectedRunId === run.id
                     ? 'bg-emerald-500/10 border-emerald-500/25 shadow-sm shadow-emerald-500/5'
@@ -536,7 +552,7 @@ function HistoryList({
                   <span className="text-slate-700">·</span>
                   <span className="tabular-nums">{(run.elapsedMs / 1000).toFixed(1)}s</span>
                 </div>
-              </motion.button>
+              </motion.div>
             ))}
           </div>
         </ScrollArea>

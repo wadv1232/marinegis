@@ -208,13 +208,23 @@ function StageStepperItem({
     }
   }, [stage.status]);
 
+  const handleKeyDown = useCallback((e: React.KeyboardEvent) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      onClick();
+    }
+  }, [onClick]);
+
   return (
     <div className="relative" role="listitem">
-      <motion.button
+      <motion.div
         onClick={onClick}
+        onKeyDown={handleKeyDown}
+        role="button"
+        tabIndex={0}
         aria-label={`阶段 ${index + 1}: ${stage.label} - ${stage.status === 'done' ? '已完成' : stage.status === 'running' ? '运行中' : stage.status === 'error' ? '出错' : '等待中'}`}
         className={`
-          relative w-full flex items-start gap-3 py-2.5 px-2.5 rounded-lg transition-all duration-200 outline-none
+          relative w-full flex items-start gap-3 py-2.5 px-2.5 rounded-lg transition-all duration-200 outline-none cursor-pointer
           focus-visible:ring-2 focus-visible:ring-emerald-500/50 focus-visible:ring-offset-1 focus-visible:ring-offset-gray-900
           ${isSelected
             ? 'bg-emerald-500/10 border border-emerald-500/20 shadow-sm shadow-emerald-500/5'
@@ -311,7 +321,7 @@ function StageStepperItem({
         {isSelected && (
           <ChevronRight className="h-4 w-4 text-emerald-400 shrink-0 mt-2" aria-hidden="true" />
         )}
-      </motion.button>
+      </motion.div>
     </div>
   );
 }
@@ -554,16 +564,23 @@ function PipelineHistory({
         <ScrollArea className="max-h-52">
           <div className="space-y-1.5 pr-1" role="list">
             {history.map((run, index) => (
-              <motion.button
+              <motion.div
                 key={run.id}
                 initial={index === 0 ? { opacity: 0, x: -8 } : false}
                 animate={{ opacity: 1, x: 0 }}
                 transition={{ duration: 0.2, delay: index * 0.03 }}
                 onClick={() => onSelectRun(run.id)}
-                role="listitem"
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    onSelectRun(run.id);
+                  }
+                }}
+                role="button"
+                tabIndex={0}
                 aria-label={`${run.sourceName} - ${run.status === 'done' ? '成功' : '失败'}, ${run.savedCount} 条入库`}
                 className={`
-                  w-full text-left px-2.5 py-2 rounded-lg border transition-all duration-200 outline-none
+                  w-full text-left px-2.5 py-2 rounded-lg border transition-all duration-200 outline-none cursor-pointer
                   focus-visible:ring-2 focus-visible:ring-emerald-500/50
                   ${selectedRunId === run.id
                     ? 'bg-emerald-500/10 border-emerald-500/25 shadow-sm shadow-emerald-500/5'
@@ -601,7 +618,7 @@ function PipelineHistory({
                   <span className="text-gray-700">·</span>
                   <span className="tabular-nums">{(run.elapsedMs / 1000).toFixed(1)}s</span>
                 </div>
-              </motion.button>
+              </motion.div>
             ))}
           </div>
         </ScrollArea>
