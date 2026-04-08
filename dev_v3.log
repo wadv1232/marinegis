@@ -1,0 +1,21 @@
+$ next dev -p 3000 2>&1 | tee dev.log
+▲ Next.js 16.1.3 (Turbopack)
+- Local:         http://localhost:3000
+- Network:       http://21.0.5.100:3000
+- Environments: .env
+
+✓ Starting...
+✓ Ready in 922ms
+prisma:query SELECT COUNT(*) AS `_count$_all` FROM (SELECT `main`.`MaritimeNotice`.`id` FROM `main`.`MaritimeNotice` WHERE 1=1 LIMIT ? OFFSET ?) AS `sub`
+prisma:query SELECT COUNT(`main`.`MaritimeNotice`.`id`) AS `_count$id`, `main`.`MaritimeNotice`.`noticeType` FROM `main`.`MaritimeNotice` WHERE 1=1 GROUP BY `main`.`MaritimeNotice`.`noticeType` LIMIT ? OFFSET ?
+prisma:query SELECT COUNT(`main`.`MaritimeNotice`.`id`) AS `_count$id`, `main`.`MaritimeNotice`.`country` FROM `main`.`MaritimeNotice` WHERE `main`.`MaritimeNotice`.`country` <> ? GROUP BY `main`.`MaritimeNotice`.`country` LIMIT ? OFFSET ?
+prisma:query SELECT COUNT(`main`.`MaritimeNotice`.`id`) AS `_count$id`, `main`.`MaritimeNotice`.`severity` FROM `main`.`MaritimeNotice` WHERE 1=1 GROUP BY `main`.`MaritimeNotice`.`severity` LIMIT ? OFFSET ?
+prisma:query SELECT COUNT(*) AS `_count$_all` FROM (SELECT `main`.`DataSource`.`id` FROM `main`.`DataSource` WHERE 1=1 LIMIT ? OFFSET ?) AS `sub`
+prisma:query SELECT COUNT(*) AS `_count$_all` FROM (SELECT `main`.`DataSource`.`id` FROM `main`.`DataSource` WHERE `main`.`DataSource`.`enabled` = ? LIMIT ? OFFSET ?) AS `sub`
+prisma:query SELECT COUNT(*) AS `_count$_all` FROM (SELECT `main`.`MaritimeAgent`.`id` FROM `main`.`MaritimeAgent` WHERE 1=1 LIMIT ? OFFSET ?) AS `sub`
+prisma:query SELECT COUNT(*) AS `_count$_all` FROM (SELECT `main`.`MaritimeAgent`.`id` FROM `main`.`MaritimeAgent` WHERE `main`.`MaritimeAgent`.`status` = ? LIMIT ? OFFSET ?) AS `sub`
+prisma:query SELECT COUNT(*) AS `_count$_all` FROM (SELECT `main`.`MaritimeNotice`.`id` FROM `main`.`MaritimeNotice` WHERE `main`.`MaritimeNotice`.`fetchedAt` >= ? LIMIT ? OFFSET ?) AS `sub`
+prisma:query SELECT `main`.`DataSource`.`id`, `main`.`DataSource`.`name`, `main`.`DataSource`.`lastCrawlAt`, `main`.`DataSource`.`sourceType`, `main`.`DataSource`.`enabled` FROM `main`.`DataSource` WHERE 1=1 ORDER BY `main`.`DataSource`.`lastCrawlAt` DESC LIMIT ? OFFSET ?
+prisma:query SELECT `main`.`MaritimeAgent`.`id`, `main`.`MaritimeAgent`.`name`, `main`.`MaritimeAgent`.`status`, `main`.`MaritimeAgent`.`lastRunAt`, `main`.`MaritimeAgent`.`lastRunStatus`, `main`.`MaritimeAgent`.`lastRunError`, `main`.`MaritimeAgent`.`noticeCount` FROM `main`.`MaritimeAgent` WHERE 1=1 ORDER BY `main`.`MaritimeAgent`.`lastRunAt` DESC LIMIT ? OFFSET ?
+prisma:query SELECT `main`.`AuditLog`.`id`, `main`.`AuditLog`.`action`, `main`.`AuditLog`.`level`, `main`.`AuditLog`.`details`, `main`.`AuditLog`.`createdAt` FROM `main`.`AuditLog` WHERE 1=1 ORDER BY `main`.`AuditLog`.`createdAt` DESC LIMIT ? OFFSET ?
+ GET /api/admin/stats 200 in 576ms (compile: 516ms, render: 60ms)
